@@ -473,7 +473,7 @@
     if (!x) return; I = x;
     $('areaSel').innerHTML = '<option value="">Elija…</option>' + x.areas.map(function(a){ return '<option>' + esc(a) + '</option>'; }).join('');
     datalist('dlUsuarios', x.usuarios);
-    $('lnkTar').href = 'index.html'; $('lnkTar').hidden = false;
+    $('lnkTar').href = 'tareas.html'; $('lnkTar').hidden = false;
     if (!ses) $('sub').textContent = 'Ingrese con su usuario';
     pintarElemento();
   }

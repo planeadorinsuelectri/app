@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   var API = 'https://script.google.com/macros/s/AKfycbz2zi7LsXSYiXYZPP6X4wRYtxkcRYBHJwGQ5VaaOm6X3Xnb5Zb3ur7iqA6uAHp-nICQFA/exec';
-  var GUARDAR = { getInicioTareas: 1, getInicioCajas: 1, getInicio: 1, getInicioRevision: 1, getInicioFormato: 1 };   // se guardan para abrir sin señal
+  var GUARDAR = { getInicioApp: 1, getInicioTareas: 1, getInicioCajas: 1, getInicio: 1, getInicioRevision: 1, getInicioFormato: 1 };   // se guardan para abrir sin señal
   function leer(k){ try{ var x = localStorage.getItem(k); return x ? JSON.parse(x) : null; }catch(e){ return null; } }
   function llamar(fn, args, ok, fail){
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -37,7 +37,7 @@
   window.google = { script: {} };
   Object.defineProperty(window.google.script, 'run', { get: runner });
   /* menú común de la app */
-  var PAGINAS = [['index.html', 'Tareas'], ['cajas.html', 'Cajas/torres'], ['inventario.html', 'Inventario'], ['consulta.html', 'Consulta'], ['revision.html', 'Revisión'], ['formato.html', 'Formato diario'], ['pm.html', 'PM palas'], ['cables.html', 'Cables'], ['enterrado.html', 'Cable enterrado'], ['reportes.html', 'Reportes'], ['rca.html', 'RCA'], ['down.html', 'Down eléctrico'], ['preop.html', 'Preoperacionales']];
+  var PAGINAS = [['tareas.html', 'Tareas'], ['cajas.html', 'Cajas/torres'], ['inventario.html', 'Inventario'], ['consulta.html', 'Consulta'], ['revision.html', 'Revisión'], ['formato.html', 'Formato diario'], ['pm.html', 'PM palas'], ['cables.html', 'Cables'], ['enterrado.html', 'Cable enterrado'], ['reportes.html', 'Reportes'], ['rca.html', 'RCA'], ['down.html', 'Down eléctrico'], ['preop.html', 'Preoperacionales']];
   /* menú según el rol (hoja PERMISOS): se guarda al ingresar y se refresca al abrir con señal */
   var MENU_FN = { ingresar: 1, ingresarSupervisor: 1, misModulos: 1, ingresarPreop: 1 }, SESIONES = ['tar_sesion', 'rev_ses', 'red_sesion', 'preop_ses'];
   /* sesión abierta en este celular: la del usuario del menú si sigue abierta, si no la primera que haya */
@@ -46,32 +46,61 @@
     return hay.filter(function(x){ return nombre && x.usuario === nombre; })[0] || (nombre ? null : hay[0]) || null;
   }
   function refrescar(){
-    var m = leer('menu_mod'), s = (m && sesion(m.nombre)) || sesion();
+    var m = leer('menu_mod'), s = (m && sesion(m.nombre)) || sesion() || appSes();
     if (s && navigator.onLine) llamar('misModulos', [s.usuario, s.pin], null, null);
   }
+  /* en el servidor (hoja PERMISOS) Tareas sigue siendo index.html; en la app es tareas.html */
+  function arch(m){ return m === 'index.html' ? 'tareas.html' : m; }
   function guardarMenu(r){
-    try{ localStorage.setItem('menu_mod', JSON.stringify({ nombre: r.nombre, rol: r.rol, modulos: r.modulos })); }catch(e){}
+    if (!appSes()) return;   // la sesión se cerró mientras llegaba la respuesta
+    try{ localStorage.setItem('menu_mod', JSON.stringify({ nombre: r.nombre, rol: r.rol, modulos: (r.modulos || []).map(arch) })); }catch(e){}
     pintarMenu();
+    if (typeof window.appMenuListo === 'function') window.appMenuListo();
   }
+  /* sesión única de la app: usuario y PIN con que se ingresó en la pantalla de inicio */
+  var K_APP = 'app_ses', saliendo = false;
+  function appSes(){
+    var a = leer(K_APP); if (a && a.usuario && a.pin) return a;
+    var s = sesion(); if (!s) return null;
+    a = { usuario: s.usuario, pin: s.pin };
+    try{ localStorage.setItem(K_APP, JSON.stringify(a)); }catch(e){}
+    return a;
+  }
+  function salirTodo(){
+    saliendo = true;
+    SESIONES.concat(['menu_mod', K_APP]).forEach(function(k){ try{ quitar.call(localStorage, k); }catch(e){} });
+    saliendo = false;
+  }
+  window.appSesion = { leer: appSes, salir: salirTodo, llamar: function(fn, args, ok, fail){ llamar(fn, args, ok, fail); }, arch: arch,
+    guardar: function(u, pin, r){
+      SESIONES.forEach(function(k){ var x = leer(k); if (x && x.usuario && x.usuario !== u) try{ quitar.call(localStorage, k); }catch(e){} });
+      try{ localStorage.setItem(K_APP, JSON.stringify({ usuario: u, pin: pin })); }catch(e){}
+      if (r && r.modulos) guardarMenu(r);
+    } };
   try{
     var quitar = Storage.prototype.removeItem;
     Storage.prototype.removeItem = function(k){
       quitar.call(this, k);
-      if (this === window.localStorage && SESIONES.indexOf(k) >= 0){ var m = leer('menu_mod'); if (m && !sesion(m.nombre)){ quitar.call(this, 'menu_mod'); pintarMenu(); refrescar(); } }
+      /* un módulo cerró su sesión (Salir o PIN cambiado): se cierra la de toda la app */
+      if (this === window.localStorage && SESIONES.indexOf(k) >= 0 && !saliendo){
+        salirTodo();
+        if ((location.pathname.split('/').pop() || 'index.html') !== 'index.html') setTimeout(function(){ location.replace('index.html'); }, 50);
+      }
     };
   }catch(e){}
   function visibles(){
     var m = leer('menu_mod');
-    if (m && m.modulos) return PAGINAS.filter(function(p){ return m.modulos.indexOf(p[0]) >= 0; });
+    if (m && m.modulos) return PAGINAS.filter(function(p){ return m.modulos.map(arch).indexOf(p[0]) >= 0; });
     if (!sesion()) return PAGINAS.filter(function(p){ return p[0] === 'index.html' || p[0] === 'revision.html' || p[0] === 'preop.html'; });
     return PAGINAS;
   }
   function pintarMenu(){
     var nav = document.querySelector('.appnav'); if (!nav) return;
     var aqui = location.pathname.split('/').pop() || 'index.html';
-    nav.innerHTML = visibles().map(function(p){ return '<a href="' + p[0] + '"' + (p[0] === aqui ? ' class="on"' : '') + '>' + p[1] + '</a>'; }).join('');
+    if (aqui === 'index.html'){ nav.innerHTML = ''; return; }
+    nav.innerHTML = '<a href="index.html">☰ Inicio</a>' + visibles().map(function(p){ return '<a href="' + p[0] + '"' + (p[0] === aqui ? ' class="on"' : '') + '>' + p[1] + '</a>'; }).join('');
     var m = leer('menu_mod'), bl = document.getElementById('appBloqueo');
-    var bloquear = m && m.modulos && m.modulos.indexOf(aqui) < 0;
+    var bloquear = m && m.modulos && m.modulos.map(arch).indexOf(aqui) < 0;
     if (bloquear && !bl){
       var ir = PAGINAS.filter(function(p){ return m.modulos.indexOf(p[0]) >= 0; })[0];
       bl = document.createElement('div'); bl.id = 'appBloqueo';
@@ -80,12 +109,35 @@
         '<div style="font-size:34px">🔒</div><p style="margin:8px 0 4px;font-weight:700">Este módulo no está habilitado para su usuario</p>' +
         '<p style="margin:0 0 16px;color:#6b7280">' + String(m.nombre || '').replace(/[<>&]/g, '') + (m.rol ? ' · ' + String(m.rol).replace(/[<>&]/g, '') : '') + '</p>' +
         (ir ? '<a href="' + ir[0] + '" style="display:block;background:#F28401;color:#fff;text-decoration:none;padding:11px;border-radius:9px;font-weight:700;margin-bottom:8px">Ir a ' + ir[1] + '</a>' : '') +
-        '<button type="button" id="appCambiar" style="width:100%;padding:10px;border-radius:9px;border:1px solid #d1d5db;background:#fff;font:600 14px system-ui">Ingresar con otro usuario</button></div>';
+        '<a href="index.html" style="display:block;padding:10px;border-radius:9px;border:1px solid #d1d5db;background:#fff;color:#111;text-decoration:none;font:600 14px system-ui">Volver al inicio</a></div>';
       document.body.appendChild(bl);
-      document.getElementById('appCambiar').onclick = function(){ SESIONES.concat(['menu_mod']).forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} }); location.reload(); };
     } else if (!bloquear && bl) bl.remove();
   }
   var SOLO_SENAL = { 'consulta.html': 1, 'revision.html': 1, 'formato.html': 1, 'reportes.html': 1, 'rca.html': 1 };
+  /* sin sesión de la app, los módulos mandan a la pantalla de inicio */
+  (function(){
+    var aqui = location.pathname.split('/').pop() || 'index.html';
+    if (aqui !== 'index.html' && !appSes()) location.replace('index.html');
+  })();
+  /* ingresa solo al módulo con el usuario de la app (el módulo valida su PIN como siempre) */
+  function autoIngreso(){
+    var aqui = location.pathname.split('/').pop() || 'index.html', a = appSes();
+    var m = leer('menu_mod');
+    if (aqui === 'index.html' || !a || (m && m.modulos && m.modulos.map(arch).indexOf(aqui) < 0)) return;
+    var hecho = false, n = 0;
+    var t = setInterval(function(){
+      if (++n > 40 || hecho){ clearInterval(t); return; }
+      var b = document.getElementById('btnIngresar'), u = document.getElementById('usuario'), p = document.getElementById('pin');
+      if (!b || !u || !p || b.offsetParent === null || b.disabled) return;
+      hecho = true; clearInterval(t);
+      u.value = a.usuario; p.value = a.pin;
+      [u, p].forEach(function(x){ x.dispatchEvent(new Event('input', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); });
+      var caja = b.closest('section,#login,.card') || document.body;
+      var falta = Array.prototype.some.call(caja.querySelectorAll('select'), function(s){ return s.offsetParent !== null && !s.value; });
+      if (!falta) b.click();
+    }, 250);
+  }
+  window.addEventListener('load', autoIngreso);
   document.addEventListener('DOMContentLoaded', function(){
     var aqui = location.pathname.split('/').pop() || 'index.html';
     var st = document.createElement('style');
