@@ -313,6 +313,10 @@
       <label for="destinoRetiro">¿A qué patio o acopio llevó lo retirado?</label>
       <input id="destinoRetiro" list="dlAcopios" autocomplete="off">
     </div>
+    <label>¿Hubo cambio de CTO?</label>
+    <div class="seg" id="ctoSi"><button type="button" data-v="No" class="sel">No</button><button type="button" data-v="Si">Sí</button></div>
+    <p class="ayuda">Equipo que pasa a otro circuito, con los cables y cajas desde un punto del circuito actual.</p>
+    <div id="bxCtoT" class="hidden"></div>
   </section>
 
   <section class="card hidden" id="cardHechas">
@@ -331,7 +335,367 @@
 <datalist id="dlCircuitos"></datalist>
 <datalist id="dlAcopios"></datalist>
 
+<!-- CTO-INICIO: cambio de circuito (mismo bloque en Formulario y PaginaTareas) -->
+<style>
+  .cto-paso{margin-top:14px}
+  .cto-paso>label{display:block;font-weight:600;margin:0 0 6px}
+  .cto-t{width:100%;border-collapse:collapse;font-size:13px}
+  .cto-t td{border-top:1px solid var(--ln);padding:6px 6px;vertical-align:top}
+  .cto-t td:first-child{width:28px;color:var(--mut);text-align:center}
+  .cto-t tr.mov td{background:var(--acc2)}
+  .cto-t tr.sob td{background:var(--errbg)}
+  .cto-t tr.pto td{outline:2px solid var(--acc);outline-offset:-2px}
+  .cto-t .x{display:inline-block;margin:1px 6px 1px 0;padding:2px 7px;border:1px solid var(--ln);border-radius:12px;cursor:pointer;background:var(--card)}
+  .cto-t .x.no{cursor:default;opacity:.55}
+  .cto-t .x.sel{background:var(--acc);border-color:var(--acc);color:#111;font-weight:700}
+  .cto-ley{font-size:12px;color:var(--mut);margin:6px 0 0}
+  .cto-ley i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}
+  .cto-err{color:var(--err);font-size:13px;margin:4px 0 0}
+  .cto-res{background:var(--okbg);border-radius:10px;padding:10px;font-size:14px;margin-top:14px}
+  .cto-res li{margin:3px 0}
+  .cto-wrap input,.cto-wrap select{width:100%}
+</style>
 <script src="shim.js"></script>
+<script>
+var CTO = (function(){
+  var R = null, O = {}, s = {};
+  function $c(sel){ return R.querySelector(sel); }
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function nrm(n){ return String(n == null ? '' : n).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(?=\d)/g, '$1'); }
+  function grupos(){ return (O.grupos && O.grupos()) || []; }
+  function grupo(u){ return grupos().find(function(g){ return g.ubicacion === u; }) || null; }
+  function reset(){ s = { eq: '', origen: '', tipoIni: '', ini: '', destino: '', punto: '', ocupado: '', restoModo: '', sitioModo: '', patio: '', estado: 'Disponible', nombreSitio: '', nombreCto: '', subCto: '', nombreFinal: '', puntoO: '', roModo: '', roSitio: '', roPatio: '', roEstado: 'Disponible', roNombre: '', roSub: '', nombreOrigen: '' }; }
+  reset();
+
+  /* ---- estructura del circuito: tramos -> filas de la vista ---- */
+  function tramosDe(g){
+    return (g ? g.tramos : []).map(function(t, i){
+      return { i: i, cables: t.cables || [], cajas: t.cajas || [], torres: (t.t1 || []).concat(t.t2 || []) };
+    });
+  }
+  function buscar(T, id){
+    for (var i = 0; i < T.length; i++){
+      if (T[i].cables.some(function(x){ return x.id === id; })) return { i: i, tipo: 'CABLE' };
+      if (T[i].cajas.some(function(x){ return x.id === id; })) return { i: i, tipo: 'CAJA' };
+    }
+    return null;
+  }
+  function porNumero(T, tipo, num){
+    var k = nrm(num), out = null;
+    T.forEach(function(t){ (tipo === 'CABLE' ? t.cables : t.cajas).forEach(function(x){ if (!out && nrm(x.numero) === k) out = x; }); });
+    return out;
+  }
+  /* ids desde el tramo i (tipo CAJA = desde la caja; el cable y las torres de ese tramo se quedan) */
+  function desde(T, i, tipo){
+    var ids = {};
+    T.forEach(function(t, j){
+      if (j > i) t.cables.concat(t.cajas, t.torres).forEach(function(x){ ids[x.id] = 1; });
+      else if (j === i){ (tipo === 'CAJA' ? t.cajas : t.cables.concat(t.cajas, t.torres)).forEach(function(x){ ids[x.id] = 1; }); }
+    });
+    return ids;
+  }
+  function despues(T, b){ return b.tipo === 'CAJA' ? desde(T, b.i + 1, 'CABLE') : desde(T, b.i, 'CAJA'); }
+  function sinIds(T, ids){
+    return T.map(function(t){
+      var f = function(a){ return a.filter(function(x){ return !ids[x.id]; }); };
+      return { i: t.i, cables: f(t.cables), cajas: f(t.cajas), torres: f(t.torres) };
+    }).filter(function(t){ return t.cables.length || t.cajas.length || t.torres.length; });
+  }
+  function nIds(o){ return Object.keys(o || {}).length; }
+  function txtIds(T, ids){
+    var a = [];
+    T.forEach(function(t){
+      t.cables.forEach(function(x){ if (ids[x.id]) a.push('cable ' + x.numero); });
+      t.cajas.forEach(function(x){ if (ids[x.id]) a.push('caja ' + x.numero); });
+      t.torres.forEach(function(x){ if (ids[x.id]) a.push('torre ' + x.numero); });
+    });
+    return a.join(', ');
+  }
+
+  /* ---- vista de un circuito con elementos tocables ---- */
+  function vista(T, titulo, o){
+    o = o || {};
+    var chip = function(x, tipo){
+      var puede = o.tipo && o.tipo === tipo && !(o.bloq && o.bloq[x.id]);
+      return '<span class="x' + (o.sel === x.id ? ' sel' : '') + (puede ? '' : ' no') + '"' + (puede ? ' data-id="' + esc(x.id) + '" data-n="' + esc(x.numero) + '"' : '') + '>' +
+        (tipo === 'CABLE' ? '〰 ' : tipo === 'CAJA' ? '▣ ' : '⟂ ') + esc(x.numero) + '</span>';
+    };
+    var filas = T.map(function(t, k){
+      var cls = '', ids = t.cables.concat(t.cajas, t.torres).map(function(x){ return x.id; });
+      if (o.mov && ids.some(function(id){ return o.mov[id]; })) cls = 'mov';
+      else if (o.sob && ids.some(function(id){ return o.sob[id]; })) cls = 'sob';
+      if (o.sel && ids.indexOf(o.sel) >= 0) cls += ' pto';
+      return '<tr class="' + cls + '"><td>' + (k + 1) + '</td><td>' +
+        t.cables.map(function(x){ return chip(x, 'CABLE'); }).join('') + t.cajas.map(function(x){ return chip(x, 'CAJA'); }).join('') +
+        t.torres.map(function(x){ return chip(x, 'TORRE'); }).join('') + '</td></tr>';
+    }).join('');
+    return '<div class="vc"><div class="vc-h">' + titulo + '</div><div class="vc-b"><table class="cto-t">' + (filas || '<tr><td></td><td class="mut">Sin cables ni cajas</td></tr>') + '</table></div></div>' +
+      (o.ley ? '<p class="cto-ley">' + o.ley + '</p>' : '');
+  }
+  var LEY_MOV = '<i style="background:var(--acc2)"></i>se mueve', LEY_SOB = '<i style="background:var(--errbg)"></i>sobra';
+
+  function segB(id, opts, v){
+    return '<div class="seg" data-k="' + id + '">' + opts.map(function(x){ return '<button type="button" data-v="' + esc(x[0]) + '"' + (v === x[0] ? ' class="sel"' : '') + '>' + esc(x[1]) + '</button>'; }).join('') + '</div>';
+  }
+  function inp(id, v, ph, list){ return '<input data-k="' + id + '" value="' + esc(v) + '" placeholder="' + esc(ph || '') + '" autocomplete="off"' + (list ? ' list="' + list + '"' : '') + '>'; }
+  function dl(id, arr){ return '<datalist id="' + id + '">' + arr.map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>'; }
+  function paso(lbl, html){ return '<div class="cto-paso"><label>' + lbl + '</label>' + html + '</div>'; }
+
+  /* bloque "qué hace con lo que sobra" (pref = '' destino, 'ro' origen) */
+  function bloqueResto(pref, nom){
+    var m = s[pref ? 'roModo' : 'restoModo'], sm = s[pref ? 'roSitio' : 'sitioModo'], h = '';
+    h += paso('¿Qué hace con lo que sobra de ' + esc(nom) + '?', segB(pref + 'restoModo', [['ACOPIO', 'Mover a punto de acopio'], ['SITIO', 'Dejar en sitio']], m));
+    if (m === 'ACOPIO'){
+      h += paso('Patio / sitio de acopio', inp(pref + 'patio', s[pref ? 'roPatio' : 'patio'], 'Ej: PATIO CABLE PIT 2', 'ctoDlAcopios'));
+      h += paso('Estado en que queda', segB(pref + 'estado', [['Disponible', 'Disponible'], ['No disponible', 'No disponible']], s[pref ? 'roEstado' : 'estado']));
+    } else if (m === 'SITIO'){
+      h += paso('¿Cómo queda?', segB(pref + 'sitioModo', [['MATERIAL', 'Material disponible'], ['CIRCUITO', 'Circuito disponible']], sm));
+      if (sm === 'MATERIAL') h += paso('Nombre del sitio de acopio nuevo', inp(pref + 'nombreSitio', s[pref ? 'roNombre' : 'nombreSitio'], 'Ej: MATERIAL RAMPA 4'));
+      if (sm === 'CIRCUITO'){
+        h += paso('Nombre del circuito disponible', inp(pref + 'nombreCto', s[pref ? 'roNombre' : 'nombreCto'], 'Ej: Circuito R2'));
+        h += paso('Subestación o VCB donde inicia', inp(pref + 'subCto', s[pref ? 'roSub' : 'subCto'], 'Ej: 25SUB8-12 o VCB-04', 'ctoDlSubs'));
+      }
+    }
+    return h;
+  }
+  function leerResto(pref){
+    var m = s[pref ? 'roModo' : 'restoModo'], sm = s[pref ? 'roSitio' : 'sitioModo'];
+    if (m === 'ACOPIO') return { modo: 'ACOPIO', destino: (s[pref ? 'roPatio' : 'patio'] || '').trim(), estado: s[pref ? 'roEstado' : 'estado'] };
+    if (m === 'SITIO' && sm === 'MATERIAL') return { modo: 'SITIO', destino: (s[pref ? 'roNombre' : 'nombreSitio'] || '').trim() };
+    if (m === 'SITIO' && sm === 'CIRCUITO') return { modo: 'CIRCUITO', destino: (s[pref ? 'roNombre' : 'nombreCto'] || '').trim(), sub: (s[pref ? 'roSub' : 'subCto'] || '').trim().toUpperCase().replace(/\s+/g, '') };
+    return null;
+  }
+  function errResto(R_, nom){
+    if (!R_) return 'Diga qué hace con lo que sobra de ' + nom + '.';
+    if (!R_.destino) return R_.modo === 'ACOPIO' ? 'Escriba el patio o sitio de acopio para lo que sobra de ' + nom + '.' : R_.modo === 'SITIO' ? 'Escriba el nombre del sitio de acopio nuevo.' : 'Escriba el nombre del circuito disponible.';
+    if (R_.modo === 'ACOPIO' || R_.modo === 'SITIO'){ if (grupo(R_.destino)) return '"' + R_.destino + '" es un circuito, no un sitio de acopio.'; }
+    if (R_.modo === 'CIRCUITO'){
+      if (grupo(R_.destino) || ((O.acopios && O.acopios()) || []).indexOf(R_.destino) >= 0) return 'Ya existe "' + R_.destino + '": use otro nombre para el circuito disponible.';
+      if (!/^\d+SUB\d+-\d+$/.test(R_.sub) && !/^VCB-\d+$/.test(R_.sub)) return 'Subestación inválida: "' + R_.sub + '". Use el formato 25SUB8-12 o VCB-04.';
+    }
+    return '';
+  }
+
+  /* ---- cálculo del estado actual ---- */
+  function calc(){
+    var c = { errs: {} };
+    c.gO = grupo(s.origen); c.TO = tramosDe(c.gO);
+    if (!c.gO) return c;
+    if (s.ini){
+      c.bi = buscar(c.TO, s.ini);
+      if (c.bi){ c.seg = desde(c.TO, c.bi.i, c.bi.tipo); c.tipoPunto = c.bi.tipo === 'CABLE' ? 'CAJA' : 'CABLE'; }
+    }
+    c.gD = grupo(s.destino); c.TD = tramosDe(c.gD);
+    if (c.gD && s.punto){
+      c.bp = buscar(c.TD, s.punto);
+      if (c.bp && c.bp.tipo === c.tipoPunto) c.resto = despues(c.TD, c.bp); else c.bp = null;
+    }
+    c.E2 = c.gD ? (c.gD.equipos || [])[0] || '' : '';
+    if (c.seg){ c.TO2 = sinIds(c.TO, c.seg); }
+    if (c.bp && c.E2 && s.ocupado === 'SWITCH' && nIds(c.resto) && c.TO2.length && s.puntoO){
+      c.bo = buscar(c.TO2, s.puntoO);
+      if (c.bo && c.bo.tipo === c.tipoPunto) c.restoO = despues(c.TO2, c.bo); else c.bo = null;
+    }
+    return c;
+  }
+
+  var pintando = false;
+  function pintar(){
+    if (!R || pintando) return;
+    pintando = true;
+    try { pintar_(); } finally { pintando = false; }
+  }
+  function pintarLuego(){ setTimeout(pintar, 0); }
+  function pintar_(){
+    var c = calc(), h = '';
+    var conEq = [];
+    grupos().forEach(function(g){ (g.equipos || []).forEach(function(e){ conEq.push({ e: e, u: g.ubicacion }); }); });
+    conEq.sort(function(a, b){ return a.e.localeCompare(b.e, 'es', { numeric: true }); });
+    var valEq = s.eq && s.origen ? s.eq + '|' + s.origen : '';
+    h += paso('1. ¿Qué equipo va a mover?', '<select data-k="eq"><option value="">Elija el equipo…</option>' + conEq.map(function(x){
+      var v = x.e + '|' + x.u; return '<option value="' + esc(v) + '"' + (v === valEq ? ' selected' : '') + '>' + esc(x.e + ' — ' + x.u) + '</option>'; }).join('') + '</select>' +
+      (!conEq.length ? '<p class="cto-err">No hay equipos conectados a circuitos en este inventario.</p>' : ''));
+    if (c.gO){
+      h += paso('Circuito actual de ' + esc(s.eq), vista(c.TO, '<b>' + esc(c.gO.ubicacion) + '</b>' + (c.gO.subs && c.gO.subs.length ? ' · ' + esc(c.gO.subs.join(' / ')) : '') + ' → ' + esc(s.eq) +
+        (s.tipoIni ? '<br>Toque el ' + (s.tipoIni === 'CABLE' ? 'cable' : 'caja') + ' desde donde se mueve' : ''),
+        { tipo: s.tipoIni, sel: s.ini, mov: c.seg, ley: c.seg ? LEY_MOV : '' }));
+      h += paso('2. ¿Desde dónde se mueve?', segB('tipoIni', [['CABLE', 'Desde un cable'], ['CAJA', 'Desde una caja']], s.tipoIni));
+      if (s.tipoIni){
+        var bi0 = c.bi ? (c.bi.tipo === 'CABLE' ? c.TO[c.bi.i].cables : c.TO[c.bi.i].cajas).find(function(x){ return x.id === s.ini; }) : null;
+        h += paso('Número del ' + (s.tipoIni === 'CABLE' ? 'cable' : 'caja'), inp('numIni', s._numIni != null ? s._numIni : (bi0 ? bi0.numero : ''), s.tipoIni === 'CABLE' ? 'Ej: 571' : 'Ej: 229B') +
+          (s._errIni ? '<p class="cto-err">' + esc(s._errIni) + '</p>' : ''));
+      }
+    }
+    if (c.seg){
+      h += '<p class="cto-ley">Se mueve: ' + esc(txtIds(c.TO, c.seg)) + ' y ' + esc(s.eq) + '.</p>';
+      var otros = grupos().filter(function(g){ return g.ubicacion !== s.origen; }).map(function(g){ return g.ubicacion; });
+      h += paso('3. ¿A qué circuito se va a mover?', '<select data-k="destino"><option value="">Elija el circuito…</option>' + otros.map(function(u){
+        var g = grupo(u); return '<option value="' + esc(u) + '"' + (u === s.destino ? ' selected' : '') + '>' + esc(u + ((g.equipos || []).length ? ' — ' + g.equipos.join(' / ') : ' — sin equipo')) + '</option>'; }).join('') + '</select>');
+    }
+    if (c.seg && c.gD){
+      var tp = c.tipoPunto === 'CAJA' ? 'caja' : 'cable';
+      h += paso('4. ¿En qué ' + tp + ' de ' + esc(c.gD.ubicacion) + ' se conecta?', vista(c.TD, '<b>' + esc(c.gD.ubicacion) + '</b>' + (c.gD.subs && c.gD.subs.length ? ' · ' + esc(c.gD.subs.join(' / ')) : '') +
+        (c.E2 ? ' → ' + esc(c.E2) : ' (sin equipo)') + '<br>Lo que se mueve empieza en ' + (c.bi.tipo === 'CABLE' ? 'un cable: se conecta a una caja' : 'una caja: se conecta a un cable') + '. Toque la ' + (tp === 'caja' ? 'caja' : 'el cable') + '.',
+        { tipo: c.tipoPunto, sel: s.punto, sob: c.resto, ley: c.resto && nIds(c.resto) ? LEY_SOB + ' (queda después del punto)' : '' }) +
+        inp('numPunto', s._numPunto != null ? s._numPunto : '', c.tipoPunto === 'CAJA' ? 'Número de la caja (ej: 229B)' : 'Número del cable (ej: 571)') +
+        (s._errPunto ? '<p class="cto-err">' + esc(s._errPunto) + '</p>' : ''));
+    }
+    if (c.bp){
+      var hayResto = nIds(c.resto) > 0;
+      if (c.E2){
+        h += paso('5. ' + esc(c.gD.ubicacion) + ' alimenta a ' + esc(c.E2) + '. ¿A dónde va ' + esc(c.E2) + '?', segB('ocupado', [['SWITCH', 'Switch place'], ['RETIRAR', 'Retirar equipo']], s.ocupado));
+        if (s.ocupado === 'RETIRAR'){
+          h += '<p class="cto-ley">' + esc(c.E2) + ' sale del inventario. ' + (hayResto ? 'Se retiran a acopio los cables y cajas que sobran (' + esc(txtIds(c.TD, c.resto)) + '); las torres quedan en el mismo lugar.' : 'No sobra material.') + '</p>';
+          if (hayResto){
+            h += paso('Patio / sitio de acopio', inp('patio', s.patio, 'Ej: PATIO CABLE PIT 2', 'ctoDlAcopios'));
+            h += paso('Estado en que queda', segB('estado', [['Disponible', 'Disponible'], ['No disponible', 'No disponible']], s.estado));
+          }
+        }
+        if (s.ocupado === 'SWITCH'){
+          h += '<p class="cto-ley">' + esc(c.E2) + (hayResto ? ' y lo que sobra de ' + esc(c.gD.ubicacion) + ' (' + esc(txtIds(c.TD, c.resto)) + ')' : '') + ' pasan a ' + esc(c.gO.ubicacion) + '.</p>';
+          if (hayResto && c.TO2.length){
+            h += paso('¿En qué ' + tp + ' de ' + esc(c.gO.ubicacion) + ' se conecta?', vista(c.TO2, '<b>' + esc(c.gO.ubicacion) + '</b> (lo que queda)', { tipo: c.tipoPunto, sel: s.puntoO, sob: c.restoO, ley: c.restoO && nIds(c.restoO) ? LEY_SOB : '' }) +
+              inp('numPuntoO', s._numPuntoO != null ? s._numPuntoO : '', c.tipoPunto === 'CAJA' ? 'Número de la caja' : 'Número del cable') +
+              (s._errPuntoO ? '<p class="cto-err">' + esc(s._errPuntoO) + '</p>' : ''));
+            if (c.bo && nIds(c.restoO)) h += bloqueResto('ro', c.gO.ubicacion);
+          }
+          h += paso('Nombre de ' + esc(c.gO.ubicacion) + ' después del cambio', inp('nombreOrigen', s.nombreOrigen || c.gO.ubicacion, '') + '<p class="cto-ley">Puede dejar el mismo.</p>');
+        }
+      } else if (hayResto){
+        h += bloqueResto('', c.gD.ubicacion);
+      }
+      h += paso('Nombre del circuito ' + esc(c.gD.ubicacion) + ' después del cambio', inp('nombreFinal', s.nombreFinal || c.gD.ubicacion, '') + '<p class="cto-ley">Puede dejar el mismo.</p>');
+      var e = error();
+      if (!e){
+        var r = ['<b>' + esc(s.eq) + '</b> pasa de ' + esc(c.gO.ubicacion) + ' a <b>' + esc(s.nombreFinal || c.gD.ubicacion) + '</b>.',
+          'Se mueve: ' + esc(txtIds(c.TO, c.seg)) + '.'];
+        if (c.E2 && s.ocupado === 'SWITCH') r.push(esc(c.E2) + ' pasa a ' + esc(s.nombreOrigen || c.gO.ubicacion) + (hayResto ? ' con ' + esc(txtIds(c.TD, c.resto)) : '') + '.');
+        if (c.E2 && s.ocupado === 'RETIRAR') r.push(esc(c.E2) + ' sale del inventario' + (hayResto ? '; ' + esc(txtIds(c.TD, c.resto)) + ' a ' + esc(s.patio) : '') + '.');
+        if (!c.E2 && hayResto){ var rr = leerResto(''); r.push('Lo que sobra (' + esc(txtIds(c.TD, c.resto)) + ') queda en ' + esc(rr.destino) + (rr.modo === 'CIRCUITO' ? ' como circuito disponible' : '') + '.'); }
+        if (c.restoO && nIds(c.restoO)){ var ro = leerResto('ro'); r.push('De ' + esc(c.gO.ubicacion) + ' sobra ' + esc(txtIds(c.TO2, c.restoO)) + ' → ' + esc(ro.destino) + '.'); }
+        h += '<div class="cto-res"><ul style="margin:0;padding-left:18px">' + r.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+      }
+    }
+    var acop = (O.acopios && O.acopios()) || [], subs = [];
+    grupos().forEach(function(g){ (g.subs || []).forEach(function(x){ if (subs.indexOf(x) < 0) subs.push(x); }); });
+    h += dl('ctoDlAcopios', acop) + dl('ctoDlSubs', subs);
+    var foco = document.activeElement && R.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : '';
+    R.innerHTML = '<div class="cto-wrap">' + h + '</div>';
+    if (foco){ var f = R.querySelector('input[data-k="' + foco + '"]'); if (f){ f.focus(); var L_ = f.value.length; try { f.setSelectionRange(L_, L_); } catch(_){} } }
+    if (O.onCambio) O.onCambio();
+  }
+
+  /* número escrito → id del elemento (si no corresponde, pide corregir) */
+  function resolverNum(k){
+    var c = calc();
+    if (k === 'numIni'){
+      s.ini = ''; s._errIni = '';
+      if (!s._numIni) return;
+      var x = porNumero(c.TO, s.tipoIni, s._numIni);
+      if (x) s.ini = x.id; else s._errIni = 'El ' + (s.tipoIni === 'CABLE' ? 'cable' : 'caja') + ' ' + s._numIni.toUpperCase() + ' no está en ' + s.origen + '. Corríjalo.';
+      s.punto = ''; s._numPunto = ''; s.puntoO = ''; s._numPuntoO = '';
+    }
+    if (k === 'numPunto'){
+      s.punto = ''; s._errPunto = '';
+      if (!s._numPunto) return;
+      var y = porNumero(c.TD, c.tipoPunto, s._numPunto);
+      if (y) s.punto = y.id; else s._errPunto = 'No hay ' + (c.tipoPunto === 'CAJA' ? 'caja' : 'cable') + ' ' + s._numPunto.toUpperCase() + ' en ' + s.destino + '. Corríjalo.';
+      s.puntoO = ''; s._numPuntoO = '';
+    }
+    if (k === 'numPuntoO'){
+      s.puntoO = ''; s._errPuntoO = '';
+      if (!s._numPuntoO) return;
+      var z = porNumero(c.TO2 || [], c.tipoPunto, s._numPuntoO);
+      if (z) s.puntoO = z.id; else s._errPuntoO = 'No hay ' + (c.tipoPunto === 'CAJA' ? 'caja' : 'cable') + ' ' + s._numPuntoO.toUpperCase() + ' en lo que queda de ' + s.origen + '. Corríjalo.';
+    }
+  }
+
+  var MAP = { roestado: 'roEstado', ropatio: 'roPatio', ronombreSitio: 'roNombre', ronombreCto: 'roNombre', rosubCto: 'roSub', rorestoModo: 'roModo', rositioModo: 'roSitio' };
+  function montar(root, opts){
+    R = root; O = opts || {};
+    R.addEventListener('click', function(ev){
+      var x = ev.target.closest('.x[data-id]');
+      if (x){
+        var tb = x.closest('.vc'), pasoEl = tb && tb.parentNode, idx = Array.prototype.indexOf.call(R.querySelectorAll('.vc'), tb);
+        var c = calc();
+        // primera vista = origen; segunda = destino; tercera = origen restante (switch)
+        if (idx === 0){ s.ini = x.dataset.id; s._numIni = x.dataset.n; s._errIni = ''; s.punto = ''; s._numPunto = ''; s.puntoO = ''; s._numPuntoO = ''; }
+        else if (idx === 1){ s.punto = x.dataset.id; s._numPunto = x.dataset.n; s._errPunto = ''; s.puntoO = ''; s._numPuntoO = ''; }
+        else { s.puntoO = x.dataset.id; s._numPuntoO = x.dataset.n; s._errPuntoO = ''; }
+        pintar(); return;
+      }
+      var b = ev.target.closest('.seg[data-k] button');
+      if (!b) return;
+      var k = b.parentNode.dataset.k; k = MAP[k] || k;
+      s[k] = b.dataset.v;
+      if (k === 'tipoIni'){ s.ini = ''; s._numIni = ''; s._errIni = ''; s.destino = ''; s.punto = ''; s._numPunto = ''; }
+      if (k === 'ocupado'){ s.puntoO = ''; s._numPuntoO = ''; }
+      pintar();
+    });
+    R.addEventListener('change', function(ev){
+      var t = ev.target, k = t.getAttribute('data-k');
+      if (!k) return;
+      if (pintando) return;
+      if (k === 'eq'){ var p = t.value.split('|'); reset(); s.eq = p[0] || ''; s.origen = p.slice(1).join('|'); pintarLuego(); return; }
+      if (k === 'destino'){ s.destino = t.value; s.punto = ''; s._numPunto = ''; s._errPunto = ''; s.ocupado = ''; s.restoModo = ''; s.sitioModo = ''; s.nombreFinal = ''; s.puntoO = ''; s._numPuntoO = ''; pintarLuego(); return; }
+      if (k === 'numIni' || k === 'numPunto' || k === 'numPuntoO'){ s['_' + k] = t.value.trim(); resolverNum(k); pintarLuego(); return; }
+      if (t.tagName === 'INPUT'){ s[MAP[k] || k] = t.value; pintarLuego(); }
+    });
+    R.addEventListener('input', function(ev){
+      var t = ev.target, k = t.getAttribute('data-k');
+      if (!k || t.tagName !== 'INPUT' || /^num/.test(k)) return;
+      s[MAP[k] || k] = t.value;
+      if (k === 'nombreFinal' || k === 'nombreOrigen'){ if (O.onCambio) O.onCambio(); return; }
+      clearTimeout(montar._t); montar._t = setTimeout(function(){ if (!R.contains(document.activeElement) || document.activeElement.getAttribute('data-k') === k) pintar(); }, 600);
+    });
+    pintar();
+  }
+
+  function error(){
+    var c = calc();
+    if (!s.eq || !c.gO) return 'Elija el equipo que va a mover.';
+    if (!s.tipoIni) return 'Diga si mueve desde un cable o desde una caja.';
+    if (!c.bi) return s._errIni || 'Escriba o toque el ' + (s.tipoIni === 'CABLE' ? 'cable' : 'caja') + ' desde donde se mueve.';
+    if (!c.gD) return 'Elija el circuito al que se va a mover.';
+    if (!c.bp) return s._errPunto || 'Diga en qué ' + (c.tipoPunto === 'CAJA' ? 'caja' : 'cable') + ' de ' + c.gD.ubicacion + ' se conecta.';
+    var hay = nIds(c.resto) > 0;
+    if (c.E2){
+      if (!s.ocupado) return c.gD.ubicacion + ' alimenta a ' + c.E2 + ': elija Switch place o Retirar equipo.';
+      if (s.ocupado === 'RETIRAR' && hay && !(s.patio || '').trim()) return 'Escriba el patio o sitio de acopio para lo que se retira.';
+      if (s.ocupado === 'RETIRAR' && hay && grupo((s.patio || '').trim())) return '"' + s.patio.trim() + '" es un circuito, no un sitio de acopio.';
+      if (s.ocupado === 'SWITCH' && hay && c.TO2.length){
+        if (!c.bo) return s._errPuntoO || 'Diga en qué ' + (c.tipoPunto === 'CAJA' ? 'caja' : 'cable') + ' de ' + c.gO.ubicacion + ' se conecta lo que viene de ' + c.gD.ubicacion + '.';
+        if (nIds(c.restoO)){ var e1 = errResto(leerResto('ro'), c.gO.ubicacion); if (e1) return e1; }
+      }
+      if (s.ocupado === 'SWITCH'){ var no = (s.nombreOrigen || '').trim(); if (no && no !== c.gO.ubicacion && grupo(no)) return 'Ya existe el circuito "' + no + '".'; }
+    } else if (hay){
+      var e2 = errResto(leerResto(''), c.gD.ubicacion); if (e2) return e2;
+    }
+    var nf = (s.nombreFinal || '').trim();
+    if (nf && nf !== c.gD.ubicacion && grupo(nf)) return 'Ya existe el circuito "' + nf + '".';
+    return '';
+  }
+  function leer(){
+    var c = calc();
+    if (!c.bp) return null;
+    var o = { equipo: s.eq, origen: s.origen, inicioId: s.ini, destino: s.destino, puntoId: s.punto,
+      nombreFinal: (s.nombreFinal || '').trim() || s.destino };
+    if (c.E2){
+      o.ocupado = s.ocupado;
+      if (s.ocupado === 'RETIRAR') o.retiro = { destino: (s.patio || '').trim(), estado: s.estado };
+      if (s.ocupado === 'SWITCH'){ o.puntoOrigenId = s.puntoO; o.restoOrigen = leerResto('ro'); o.nombreOrigen = (s.nombreOrigen || '').trim() || s.origen; }
+    } else o.resto = leerResto('');
+    return o;
+  }
+  function resumen(){
+    var o = leer(); if (!o) return 'Cambio de CTO';
+    return 'Cambio de CTO: ' + o.equipo + ' ' + o.origen + ' → ' + o.nombreFinal;
+  }
+  return { montar: montar, pintar: pintar, error: error, leer: leer, resumen: resumen, reset: function(){ reset(); pintar(); } };
+})();
+</script>
+<!-- CTO-FIN -->
+
 <script>
 (function(){
   'use strict';
@@ -1084,7 +1448,8 @@
       avance: leerAvance(),
       retiroTodo: retiroTodoT() ? ret.g.ubicacion : '',
       cambiosEquipo: cambiosEquipoT().map(function(c){ return { equipo: c.equipo, origen: c.origen, destino: c.destino }; }),
-      huerfanos: leerHuerfanosComp(leerComp('agregados'), leerComp('retirados'))
+      huerfanos: leerHuerfanosComp(leerComp('agregados'), leerComp('retirados')),
+      cambioCto: ctoT.si ? CTO.leer() : null
     };
   }
   function validar(p){
@@ -1144,6 +1509,7 @@
     }
     if (p.retirados.length && !p.destinoRetiro) return 'Escriba a qué patio llevó lo retirado.';
     var ec = errComp(); if (ec) return ec;
+    if (ctoT.si){ var ect = CTO.error(); if (ect) return 'Cambio de CTO: ' + ect; }
     var ea = errAvance(p); if (ea) return ea;
     for (var h = 0; h < (p.huerfanos || []).length; h++){
       var x = p.huerfanos[h];
@@ -1212,6 +1578,16 @@
     $('cardHechas').classList.toggle('hidden', !h.length || !ses);
     $('hechas').innerHTML = h.map(function(x){ return '<div class="item"><span>' + esc(x.hora) + ' · ' + (x.clase === 'DOWN' ? '<b>DOWN</b> · ' : '') + esc(x.txt) + '</span></div>'; }).join('');
   }
+  /* ---------- cambio de CTO ---------- */
+  var ctoT = { si: false, montado: false };
+  $('ctoSi').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if (!b) return;
+    ctoT.si = b.dataset.v === 'Si';
+    Array.prototype.forEach.call($('ctoSi').children, function(x){ x.classList.toggle('sel', x === b); });
+    $('bxCtoT').classList.toggle('hidden', !ctoT.si);
+    if (ctoT.si && !ctoT.montado){ ctoT.montado = true; CTO.montar($('bxCtoT'), { grupos: function(){ return (L && L.grupos) || []; }, acopios: function(){ return (L && L.acopios) || []; } }); }
+    else if (ctoT.si) CTO.pintar();
+  });
   function limpiarTarea(){
     st.clase = ''; st.estado = ''; st.cambioPlan = ''; st.cableCola = ''; st.encFalla = '';
     ['clase','estado','cambioPlan','cableCola','encFalla'].forEach(function(id){ marcar(id, ''); });
@@ -1227,6 +1603,8 @@
     $('origenRet').value = ''; ret.g = null; ret.eq = {}; $('vistaOrigenRet').innerHTML = ''; $('infoOrigenRet').style.color = '';
     $('bxCambio').classList.add('hidden'); $('bxCola').classList.add('hidden');
     pintarDestino(); pintarClase();
+    ctoT.si = false; Array.prototype.forEach.call($('ctoSi').children, function(x){ x.classList.toggle('sel', x.dataset.v === 'No'); });
+    $('bxCtoT').classList.add('hidden'); if (ctoT.montado) CTO.reset();
   }
 
   /* ---------- señal ---------- */
@@ -1246,6 +1624,7 @@
   function aplicarListas(x){
     if (!x) return;
     L = x;
+    if (typeof ctoT !== 'undefined' && ctoT && ctoT.montado) CTO.pintar();
     $('sub').textContent = x.area + ' · ' + (x.nombreMina || '');
     var grupos = []; (x.cuadrillas || []).forEach(function(c){ if (grupos.indexOf(c.g) < 0) grupos.push(c.g); });
     var g = $('grupo').value; opciones('grupo', grupos.sort()); if (grupos.indexOf(g) >= 0) $('grupo').value = g;
