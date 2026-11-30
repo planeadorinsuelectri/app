@@ -228,7 +228,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card" id="cardObs">
     <h2>Observaciones</h2>
     <textarea id="obs" placeholder="Daños, motivo, referencia del sitio…"></textarea>
   </section>
@@ -633,6 +633,8 @@
     $('elementos').innerHTML = '';
     $('addLibre').classList.toggle('hidden', inst);
     $('addTramo').classList.toggle('hidden', !inst);
+    $('cardObs').classList.toggle('hidden', inst);   // en los tramos la observación va en cada tramo
+    if (inst) $('obs').value = '';
     $('hintElem').textContent = inst
       ? (continuar() ? 'Escriba los tramos que siguen, en orden hacia la pala: quedan a continuación de lo que ya está. ' : st.accion === 'NUEVO' ? 'Escriba los tramos en orden desde la subestación hacia la pala. ' : st.accion === 'AVANCE' ? 'Escriba los tramos del avance en orden, desde la caja elegida hacia la pala. ' : 'Cada tramo es un cable con su caja. Si instala varios, quedan en filas seguidas, en el orden en que los escribe. ') +
         'Marque el detalle de cada cable; las torres solo se piden en puente vía o cargue doble. El tipo sale del inventario: confírmelo o corríjalo.'
@@ -656,6 +658,9 @@
     var av = document.createElement('p'); av.className = 'torAviso mut hidden'; av.textContent = 'Puente vía o cargue doble: escriba al menos una torre.';
     t.appendChild(av);
     agregarElemento('TORRE', '#1', t); agregarElemento('TORRE', '#2', t);
+    var ob = document.createElement('div'); ob.className = 'obsBox';
+    ob.innerHTML = '<div class="lb">Observación del tramo <span class="mut">(opcional)</span></div><textarea class="obsTramo" rows="2" placeholder="Algo importante del cable, la caja o las torres de este tramo"></textarea>';
+    t.appendChild(ob);
     pintarDetTramo(t);
     det.querySelector('.chips').addEventListener('click', function(ev){
       var b = ev.target.closest('button'); if (!b) return; b.classList.toggle('sel'); torresTramo(t);
@@ -935,7 +940,8 @@
       var volt = (d.dataset.volEst === 'corregir' || d.dataset.volEst === 'falta') ? ((d.querySelector('.voltSel') || {}).value || '') : '';
       elems.push({ elemento: d.dataset.elemento, numero: num.toUpperCase(), tipo: tipo, voltaje: volt,
         posicion: pos ? pos.value : '', idMaestro: d.dataset.id || '',
-        par: d.dataset.par !== undefined ? parseInt(d.dataset.par, 10) : 0 });
+        par: d.dataset.par !== undefined ? parseInt(d.dataset.par, 10) : 0,
+        obs: ((d.closest('.tramo') && d.closest('.tramo').querySelector('.obsTramo')) || { value: '' }).value.trim() });
     });
     var inst = instala(), detT = {};
     if (inst) document.querySelectorAll('#elementos .tramo').forEach(function(t){ detT[t.dataset.par] = detTramo(t); });
@@ -951,7 +957,7 @@
       usuario: ses ? ses.usuario : '', pin: ses ? ses.pin : '', mina: ses ? ses.mina : '',
       tecnico: ses ? ses.usuario : '', turno: st.turno,
       accion: continuar() ? 'CONTINUAR' : st.accion, ubicacion: $('ubicacion').value.trim(), equipo: $('equipo').value.trim(),
-      estado: st.estado, observaciones: $('obs').value.trim(), elementos: elems,
+      estado: st.estado, observaciones: inst ? '' : $('obs').value.trim(), elementos: elems,
       cajaRef: st.accion === 'INSTALAR' || st.accion === 'AVANCE' ? $('cajaRef').value.trim().toUpperCase() : '',
       equipoCircuito: equipoCircuitoAv(),
       detalles: []

@@ -562,9 +562,15 @@
     var info = document.createElement('p'); info.className = 'info';
     var ex = document.createElement('div'); ex.className = 'ex';
     d._ex = ex; d._orf = []; d.dataset.retiro = retiro ? '1' : '';
-    d.querySelector('button').onclick = function(){ d.remove(); info.remove(); ex.remove(); if (d._det) d._det.remove(); pintarDestino(); if (!retiro) pintarAvance(); };
+    d.querySelector('button').onclick = function(){ d.remove(); info.remove(); ex.remove(); if (d._det) d._det.remove(); if (d._obs) d._obs.remove(); pintarDestino(); if (!retiro) pintarAvance(); };
     d.querySelector('.num').addEventListener('change', function(){ verificarComp(d, info); });
     $(cont).appendChild(d); $(cont).appendChild(info); $(cont).appendChild(ex);
+    if (!retiro && el === 'CABLE'){
+      // observación del tramo (cable + su caja + sus torres), opcional
+      var ob = document.createElement('div'); ob.className = 'obsTr';
+      ob.innerHTML = '<label style="margin:4px 0 2px;font-weight:600;font-size:13px">Observación del tramo <span class="ayuda" style="display:inline">(opcional)</span></label><textarea class="obsTramo" rows="2" placeholder="Algo importante del cable, la caja o las torres de este tramo"></textarea>';
+      $(cont).appendChild(ob); d._obs = ob;
+    }
     pintarDestino();
     d.querySelector('.num').focus();
     d._info = info;
@@ -677,7 +683,7 @@
       var i = nc++;
       det[i] = d._det ? Array.prototype.map.call(d._det.querySelectorAll('.chips .sel'), function(b){ return b.dataset.v; }) : [];
       if (d._det && !d._det.querySelector('.torAg').classList.contains('hidden')) d._det.querySelectorAll('.tr').forEach(function(r){
-        var n = r.querySelector('.tnum').value.trim().toUpperCase(); if (n) torres.push({ elemento: 'TORRE', numero: n, posicion: r.querySelector('.tpos').value, par: i });
+        var n = r.querySelector('.tnum').value.trim().toUpperCase(); if (n) torres.push({ elemento: 'TORRE', numero: n, posicion: r.querySelector('.tpos').value, par: i, obs: d._obs ? d._obs.querySelector('.obsTramo').value.trim() : '' });
       });
     });
     return { cajaRef: $('cajaRefAv').value.trim().toUpperCase(), equipo: eq, detallesTramo: det, torres: torres,
@@ -975,14 +981,23 @@
     });
     return err;
   }
+  /* observación de cada tramo: la del cable N vale para la caja N y las torres de ese cable */
+  function obsTramos(){
+    return Array.prototype.filter.call($('agregados').querySelectorAll('.comp[data-elemento=CABLE]'), function(d){ return d.querySelector('.num').value.trim(); })
+      .map(function(d){ return d._obs ? d._obs.querySelector('.obsTramo').value.trim() : ''; });
+  }
   function leerComp(cont){
+    var ot = cont === 'agregados' ? obsTramos() : [], nc = 0, nj = 0;
     return Array.prototype.map.call($(cont).querySelectorAll('.comp'), function(d){
       var est = d.querySelector('.est'), e = d.dataset.tipoEst;
       var tipo = (e === 'corregir' || e === 'opcional') ? ((d._ex && d._ex.querySelector('.tipoSel')) || {}).value || '' : '';
       return { elemento: d.dataset.elemento, numero: d.querySelector('.num').value.trim().toUpperCase(),
         idMaestro: d.dataset.id || '', estado: est ? est.value : '', tipo: tipo,
         voltaje: (d.dataset.volEst === 'corregir' || d.dataset.volEst === 'falta') ? ((d._ex && d._ex.querySelector('.voltSel')) || {}).value || '' : '' };
-    }).filter(function(x){ return x.numero; });
+    }).filter(function(x){ return x.numero; }).map(function(x){
+      if (cont === 'agregados') x.obs = x.elemento === 'CABLE' ? (ot[nc++] || '') : x.elemento === 'CAJA' ? (ot[nj++] || '') : '';
+      return x;
+    });
   }
 
   /* ---------- turno ---------- */
