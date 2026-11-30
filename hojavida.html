@@ -60,7 +60,7 @@
   <div id="msg"></div>
 
   <section class="card" id="cardBuscar">
-    <div class="seg" id="segTipo"><button type="button" data-v="PALA" class="on">Pala / draga</button><button type="button" data-v="CABLE">Cable</button></div>
+    <div class="seg" id="segTipo"><button type="button" data-v="PALA" class="on">Pala</button><button type="button" data-v="CABLE">Cable</button><button type="button" data-v="CAJA">Caja</button><button type="button" data-v="TORRE">Torre</button></div>
     <div id="bxPala">
       <label for="selPala">Equipo</label>
       <select id="selPala"><option value="">Cargando…</option></select>
@@ -68,7 +68,7 @@
     <div id="bxCable" class="hidden">
       <label>Mina</label>
       <div class="seg" id="segMina"><button type="button" data-v="ED" class="on">El Descanso</button><button type="button" data-v="PBNW">Pribbenow</button></div>
-      <label for="numCable">Número del cable</label>
+      <label for="numCable" id="lblNum">Número del cable</label>
       <input id="numCable" list="dlCables" inputmode="numeric" autocomplete="off" placeholder="Ej: 744">
       <datalist id="dlCables"></datalist>
     </div>
@@ -86,7 +86,7 @@
   var A = window.appSesion, S = A && A.leer();
   var tipo = 'PALA', mina = 'ED', INI = null, R = null, filtro = '';
   var FU = { 'Down eléctrico (PeopleSoft)': 'pe', 'Drummond': 'dr', 'Tarea (app)': 'ta', 'Tarea (formulario)': 'ta', 'PM': 'pm',
-    'Movimiento': 'mv', 'Mantenimiento de cable': 'mc', 'Cable enterrado': 'en' };
+    'Movimiento': 'mv', 'Mantenimiento de cable': 'mc', 'Cable enterrado': 'en', 'Inspección / reparación': 'mc' };
   function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function msg(tipo, t){ $('msg').innerHTML = t ? '<div class="msg ' + tipo + '">' + t + '</div>' : ''; }
   function fec(d){ var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (d || ''); }
@@ -105,10 +105,15 @@
     });
   }
   function pintarCables(){
-    var l = (INI && INI.cables && INI.cables[mina]) || [];
+    var l = (INI && INI[{ CABLE: 'cables', CAJA: 'cajas', TORRE: 'torres' }[tipo]] || {})[mina] || [];
     $('dlCables').innerHTML = l.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('');
   }
-  seg('segTipo', function(v){ tipo = v; $('bxPala').classList.toggle('hidden', v !== 'PALA'); $('bxCable').classList.toggle('hidden', v !== 'CABLE'); });
+  seg('segTipo', function(v){
+    tipo = v; $('bxPala').classList.toggle('hidden', v !== 'PALA'); $('bxCable').classList.toggle('hidden', v === 'PALA');
+    $('lblNum').textContent = 'Número ' + ({ CABLE: 'del cable', CAJA: 'de la caja', TORRE: 'de la torre' }[v] || '');
+    $('numCable').placeholder = { CABLE: 'Ej: 744', CAJA: 'Ej: 185B', TORRE: 'Ej: TC053' }[v] || '';
+    $('numCable').value = ''; pintarCables();
+  });
   seg('segMina', function(v){ mina = v; pintarCables(); });
 
   if (!S){ msg('err', 'Ingrese desde la pantalla de inicio.'); return; }
@@ -122,7 +127,7 @@
   $('btnVer').onclick = function(){
     var f = { tipo: tipo };
     if (tipo === 'PALA'){ f.equipo = $('selPala').value; if (!f.equipo){ msg('err', 'Escoja el equipo.'); return; } }
-    else { f.numero = $('numCable').value.trim(); f.mina = mina; if (!f.numero){ msg('err', 'Escriba el número del cable.'); return; } }
+    else { f.numero = $('numCable').value.trim(); f.mina = mina; if (!f.numero){ msg('err', 'Escriba el número.'); return; } }
     msg('', ''); $('btnVer').disabled = true; $('btnVer').textContent = 'Buscando…'; $('res').innerHTML = '';
     call('getHojaVida', [f], function(r){
       $('btnVer').disabled = false; $('btnVer').textContent = 'Ver hoja de vida';
@@ -149,6 +154,18 @@
       h += '<section class="card"><h2>¿Cada cuánto falla?</h2>' + tablaFrec(r.frecuencia, 'Sale de los down eléctricos de PeopleSoft y de las tareas con la pieza que falló. "Cada cuánto" es el promedio de días entre la primera y la última vez.') + '</section>';
       if (r.drummond.length) h += '<section class="card"><h2>Eventos reportados por Drummond</h2><table><tr><th>Categoría</th><th class="n">Eventos</th><th class="n">Horas</th></tr>' +
         r.drummond.map(function(x){ return '<tr><td>' + esc(x.k) + '</td><td class="n">' + x.eventos + '</td><td class="n">' + num(x.horas, 1) + '</td></tr>'; }).join('') + '</table></section>';
+    } else if (r.tipo === 'CAJA' || r.tipo === 'TORRE'){
+      var nm = r.tipo === 'CAJA' ? 'Caja' : 'Torre';
+      h += '<section class="card"><h2>' + nm + ' ' + esc(r.numero) + ' · ' + (r.mina === 'ED' ? 'El Descanso' : 'Pribbenow') + '</h2>' +
+        (r.actual.length ? r.actual.map(function(a){ return '<p style="margin:0 0 6px"><b>' + esc(a.numero) + '</b> ' + esc([a.tipo, a.voltaje].filter(Boolean).join(' · ')) +
+          ' — <b>' + esc(a.estado) + '</b> en ' + esc(a.ubicacion || '–') + (a.equipo ? ' (' + esc(a.equipo) + ')' : '') + (a.posicion ? ' · ' + esc(a.posicion) : '') + '</p>'; }).join('') +
+          (r.actual.length > 1 ? '<p class="mut">Hay ' + r.actual.length + ' en el inventario con ese número; el historial incluye las dos.</p>' : '')
+          : '<p class="mut">Este número no está en el inventario actual.</p>') +
+        '<div class="kpis">' + kpi(k.inspecciones, 'Inspecciones (incluye PM)') + kpi(k.reparaciones, 'Reparaciones') + kpi(k.hallazgos, 'Hallazgos registrados') +
+        kpi(k.movimientos, 'Movimientos') + kpi(k.ultimaInspeccion ? fec(k.ultimaInspeccion) : '–', 'Última inspección') + '</div></section>';
+      h += '<section class="card"><h2>¿Cada cuánto falla?</h2>' + tablaFrec(r.frecuencia, 'Cuenta las piezas que salieron con reporte o reparación en las inspecciones, en los PM (NO OK) y en las fallas registradas en tareas.' +
+        (k.menciones ? ' Hay ' + k.menciones + ' registro(s) donde solo se nombra en el texto: salen abajo, pero no se cuentan aquí.' : '') +
+        (r.tipo === 'CAJA' ? ' Los formularios guardan solo el número sin letra: si busca 185, sale lo de la 185A y la 185B.' : '')) + '</section>';
     } else {
       var a = r.actual[0];
       h += '<section class="card"><h2>Cable ' + esc(r.numero) + ' · ' + (r.mina === 'ED' ? 'El Descanso' : 'Pribbenow') + '</h2>' +
