@@ -28,10 +28,10 @@
   .quien div{flex:1;min-width:0}
   .quien b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mods{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-  .mods a{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:92px;padding:14px;border-radius:14px;
+  .mods a{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:118px;padding:14px;border-radius:14px;
     background:var(--card);border:1px solid var(--bd);border-left:5px solid #F28401;color:var(--fg);text-decoration:none}
-  .mods a span{font-size:26px;line-height:1}
-  .mods a b{font-size:15px;margin-top:8px}
+  .mods a span{font-size:44px;line-height:1}
+  .mods a b{font-size:16px;margin-top:10px}
   .mods a:active{background:#fff4e6}
   .hidden{display:none!important}
 </style>
@@ -68,7 +68,7 @@
   var $ = function(id){ return document.getElementById(id); };
   var ICONOS = { 'tareas.html': '📋', 'cajas.html': '🔌', 'inventario.html': '🧰', 'consulta.html': '🔎', 'revision.html': '✅', 'formato.html': '🗒️',
     'pm.html': '🛠️', 'cables.html': '🧵', 'enterrado.html': '🗺️', 'reportes.html': '📊', 'rca.html': '🧭', 'down.html': '⚡', 'preop.html': '🚙' };
-  var NOMBRES = { 'tareas.html': 'Tareas', 'cajas.html': 'Cajas y torres', 'inventario.html': 'Inventario', 'consulta.html': 'Consulta', 'revision.html': 'Revisión',
+  var NOMBRES = { 'tareas.html': 'Tareas', 'cajas.html': 'Cajas y torres', 'inventario.html': 'Inventario', 'consulta.html': 'Consulta inventario', 'revision.html': 'Revisión',
     'formato.html': 'Formato diario', 'pm.html': 'PM palas', 'cables.html': 'Cables', 'enterrado.html': 'Cable enterrado', 'reportes.html': 'Reportes',
     'rca.html': 'RCA', 'down.html': 'Down eléctrico', 'preop.html': 'Preoperacionales' };
   var ORDEN = Object.keys(NOMBRES);
