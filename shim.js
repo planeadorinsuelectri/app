@@ -37,7 +37,7 @@
   window.google = { script: {} };
   Object.defineProperty(window.google.script, 'run', { get: runner });
   /* menú común de la app */
-  var PAGINAS = [['tareas.html', 'Tareas'], ['cajas.html', 'Cajas/torres'], ['inventario.html', 'Inventario'], ['consulta.html', 'Consulta inventario'], ['revision.html', 'Revisión'], ['formato.html', 'Formato diario'], ['pm.html', 'PM palas'], ['cables.html', 'Cables'], ['enterrado.html', 'Cable enterrado'], ['reportes.html', 'Reportes'], ['rca.html', 'RCA'], ['down.html', 'Down eléctrico'], ['preop.html', 'Preoperacionales'], ['hojavida.html', 'Hoja de vida']];
+  var PAGINAS = [['tareas.html', 'Tareas'], ['cajas.html', 'Cajas/torres'], ['inventario.html', 'Inventario'], ['consulta.html', 'Consulta inventario'], ['revision.html', 'Revisión'], ['formato.html', 'Formato diario'], ['pm.html', 'PM palas'], ['cables.html', 'Cables'], ['enterrado.html', 'Cable enterrado'], ['reportes.html', 'Reportes'], ['rca.html', 'RCA'], ['down.html', 'Down eléctrico'], ['preop.html', 'Preoperacionales'], ['hojavida.html', 'Hoja de vida'], ['salud.html', 'Estado del sistema']];
   /* menú según el rol (hoja PERMISOS): se guarda al ingresar y se refresca al abrir con señal */
   var MENU_FN = { ingresar: 1, ingresarSupervisor: 1, misModulos: 1, ingresarPreop: 1 }, SESIONES = ['tar_sesion', 'rev_ses', 'red_sesion', 'preop_ses'];
   /* sesión abierta en este celular: la del usuario del menú si sigue abierta, si no la primera que haya */

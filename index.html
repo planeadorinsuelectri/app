@@ -67,10 +67,10 @@
   'use strict';
   var $ = function(id){ return document.getElementById(id); };
   var ICONOS = { 'tareas.html': '📋', 'cajas.html': '🔌', 'inventario.html': '🧰', 'consulta.html': '🔎', 'revision.html': '✅', 'formato.html': '🗒️',
-    'pm.html': '🛠️', 'cables.html': '🧵', 'enterrado.html': '🗺️', 'reportes.html': '📊', 'rca.html': '🧭', 'down.html': '⚡', 'preop.html': '🚙', 'hojavida.html': '📘' };
+    'pm.html': '🛠️', 'cables.html': '🧵', 'enterrado.html': '🗺️', 'reportes.html': '📊', 'rca.html': '🧭', 'down.html': '⚡', 'preop.html': '🚙', 'hojavida.html': '📘', 'salud.html': '🩺' };
   var NOMBRES = { 'tareas.html': 'Tareas', 'cajas.html': 'Cajas y torres', 'inventario.html': 'Inventario', 'consulta.html': 'Consulta inventario', 'revision.html': 'Revisión',
     'formato.html': 'Formato diario', 'pm.html': 'PM palas', 'cables.html': 'Cables', 'enterrado.html': 'Cable enterrado', 'reportes.html': 'Reportes',
-    'rca.html': 'RCA', 'down.html': 'Down eléctrico', 'preop.html': 'Preoperacionales', 'hojavida.html': 'Hoja de vida' };
+    'rca.html': 'RCA', 'down.html': 'Down eléctrico', 'preop.html': 'Preoperacionales', 'hojavida.html': 'Hoja de vida', 'salud.html': 'Estado del sistema' };
   var ORDEN = Object.keys(NOMBRES);
   var A = window.appSesion;
   function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

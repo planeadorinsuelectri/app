@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estado del sistema</title>
+<style>
+  :root{--fg:#111827;--mut:#6b7280;--bd:#e5e7eb;--card:#fff;--bg:#f3f4f6;--acc:#F28401;--acc2:#FDEBD3;--ok:#16a34a;--av:#f59e0b;--cr:#dc2626;--trk:#eef0f3}
+  @media (prefers-color-scheme: dark){:root{--fg:#f3f4f6;--mut:#9ca3af;--bd:#374151;--card:#1f2937;--bg:#111827;--trk:#2b3544}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:12px 14px}
+  header h1{margin:0;font-size:18px}
+  main{max-width:900px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+  h2{font-size:16px;margin:0 0 10px}
+  button{font:600 15px system-ui,sans-serif;border-radius:10px;padding:11px 14px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
+  #btnMedir{width:100%;margin-top:10px}
+  .mut{color:var(--mut);font-size:13px}
+  .msg{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+  .msg.err{background:#fee2e2;color:#991b1b}
+  .msg.inf{background:var(--acc2);color:#92400e}
+  .res{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .pill{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--bd)}
+  .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.av{color:var(--av);border-color:var(--av)} .pill.cr{color:var(--cr);border-color:var(--cr)}
+  .it{padding:10px 0;border-top:1px solid var(--bd)}
+  .it:first-of-type{border-top:0}
+  .cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .cab b{font-size:15px}
+  .cab .v{font-weight:700;white-space:nowrap}
+  .bar{position:relative;height:14px;background:var(--trk);border-radius:7px;margin:6px 0 4px;overflow:hidden}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+  .bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--mut);opacity:.6}
+  .n0 .bar i{background:var(--ok)} .n1 .bar i{background:var(--av)} .n2 .bar i{background:var(--cr)}
+  .n1 .v{color:var(--av)} .n2 .v{color:var(--cr)}
+  .det{font-size:12px;color:var(--mut);margin-top:2px}
+  .crec{font-size:13px;margin-top:3px}
+  svg.sp{display:block;width:100%;height:34px;margin-top:4px}
+  svg.sp path{fill:none;stroke:var(--acc);stroke-width:1.6;vector-effect:non-scaling-stroke}
+  .hidden{display:none!important}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f2937">
+<link rel="apple-touch-icon" href="icono-192.png">
+</head>
+<body>
+<header><h1>Estado del sistema</h1></header>
+<main>
+  <div id="msg"></div>
+  <section class="card">
+    <div id="resumen" class="mut">Cargando…</div>
+    <button type="button" id="btnMedir">Medir ahora (tarda ~1 min)</button>
+  </section>
+  <section class="card" id="cardArch"><h2>Tamaño de los archivos</h2>
+    <p class="mut" style="margin:0 0 6px">Google permite hasta 10 millones de celdas por archivo. Las rayas marcan el aviso (50 %) y el crítico (80 %).</p>
+    <div id="arch"></div></section>
+  <section class="card" id="cardTie"><h2>Tiempos de respuesta</h2>
+    <p class="mut" style="margin:0 0 6px">Lo que tarda el servidor en las lecturas más pesadas. La barra llega al final en el nivel crítico.</p>
+    <div id="tie"></div></section>
+</main>
+<script src="shim.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var A = window.appSesion, S = A && A.leer();
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function msg(tipo, t){ $('msg').innerHTML = t ? '<div class="msg ' + tipo + '">' + t + '</div>' : ''; }
+  function num(n, d){ return (Math.round(n * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toLocaleString('es-CO'); }
+  function mill(n){ return n >= 1e6 ? num(n / 1e6, 2) + ' M' : n >= 1e3 ? num(n / 1e3, 0) + ' mil' : num(n, 0); }
+  function fec(d){ var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/); return m ? m[3] + '/' + m[2] + '/' + m[1] + m[4] : (d || ''); }
+  function spark(serie){
+    if (!serie || serie.length < 2) return '';
+    var ys = serie.map(function(p){ return p[1]; }), mn = Math.min.apply(null, ys), mx = Math.max.apply(null, ys);
+    if (mx === mn){ mx = mn + 1; }
+    var n = serie.length, d = serie.map(function(p, i){ return (i ? 'L' : 'M') + (i / (n - 1) * 100).toFixed(2) + ' ' + (30 - (p[1] - mn) / (mx - mn) * 26 - 2).toFixed(2); }).join(' ');
+    return '<svg class="sp" viewBox="0 0 100 30" preserveAspectRatio="none"><path d="' + d + '"/></svg>';
+  }
+  function tiempoTxt(dias){
+    if (dias == null) return '';
+    if (dias > 3650) return 'más de 10 años';
+    if (dias > 730) return 'unos ' + Math.round(dias / 365) + ' años';
+    if (dias > 60) return 'unos ' + Math.round(dias / 30) + ' meses';
+    return dias + ' días';
+  }
+  function pintar(r){
+    var arch = r.items.filter(function(x){ return x.tipo === 'ARCHIVO'; }).sort(function(a, b){ return b.pct - a.pct; });
+    var tie = r.items.filter(function(x){ return x.tipo === 'TIEMPO'; });
+    var peor = r.items.reduce(function(a, x){ return Math.max(a, x.nivel || 0); }, 0);
+    var nAv = r.items.filter(function(x){ return x.nivel === 1; }).length, nCr = r.items.filter(function(x){ return x.nivel === 2; }).length;
+    $('resumen').innerHTML = r.items.length ? '<b style="font-size:16px;color:var(--fg)">' + (peor === 2 ? '🔴 Hay ' + nCr + ' punto(s) crítico(s)' : peor === 1 ? '🟠 Hay ' + nAv + ' aviso(s)' : '🟢 Todo dentro de lo normal') + '</b><br>' +
+      'Última medición: ' + esc(fec(r.ultima)) + ' · se mide sola todos los días a las 5 a. m.' +
+      '<div class="res"><span class="pill ' + (r.telegram ? 'ok' : 'av') + '">Telegram ' + (r.telegram ? 'activo' : 'sin configurar') + '</span><span class="pill ok">Correo activo</span></div>'
+      : 'Todavía no hay mediciones. Toque "Medir ahora".';
+    $('arch').innerHTML = arch.map(function(x){
+      var w = Math.min(100, x.pct), crec = '';
+      if (x.porDia == null) crec = '<span class="mut">El crecimiento se calcula cuando haya 7 días de mediciones.</span>';
+      else if (x.porDia <= 0) crec = 'No ha crecido en el periodo medido.';
+      else crec = 'Crece ~' + mill(x.porDia) + ' celdas por día' + (x.diasA80 != null ? ' · a este ritmo llega al 80 % en ' + tiempoTxt(x.diasA80) : '') + '.';
+      return '<div class="it n' + x.nivel + '"><div class="cab"><b>' + esc(x.nombre) + '</b><span class="v">' + num(x.pct, 1) + ' %</span></div>' +
+        '<div class="bar"><i style="width:' + Math.max(w, 0.6) + '%"></i><u style="left:50%"></u><u style="left:80%"></u></div>' +
+        '<div class="det">' + mill(x.valor) + ' de 10 M celdas · ' + esc(x.detalle) + '</div><div class="crec">' + crec + '</div>' + spark(x.serie.map(function(p){ return [p[0], p[1]]; })) + '</div>';
+    }).join('') || '<p class="mut">Sin datos.</p>';
+    $('tie').innerHTML = tie.map(function(x){
+      var lim = x.limites || [10, 20], s = x.valor / 1000, w = Math.min(100, s / lim[1] * 100);
+      return '<div class="it n' + x.nivel + '"><div class="cab"><b>' + esc(x.nombre) + '</b><span class="v">' + num(s, 1) + ' s</span></div>' +
+        '<div class="bar"><i style="width:' + Math.max(w, 0.6) + '%"></i><u style="left:' + (lim[0] / lim[1] * 100) + '%"></u></div>' +
+        '<div class="det">Aviso desde ' + lim[0] + ' s · crítico desde ' + lim[1] + ' s · ' + esc(x.detalle) + '</div>' + spark(x.serie) + '</div>';
+    }).join('') || '<p class="mut">Sin datos.</p>';
+  }
+  function cargar(medir){
+    $('btnMedir').disabled = true;
+    if (medir) msg('inf', 'Midiendo todos los archivos… tarda alrededor de un minuto.');
+    A.llamar('getSalud', [S.usuario, S.pin, !!medir], function(r){
+      $('btnMedir').disabled = false;
+      if (!r || !r.ok){ msg('err', esc((r && r.error) || 'No se pudo consultar.')); return; }
+      msg('', ''); pintar(r);
+    }, function(){ $('btnMedir').disabled = false; msg('err', 'No se pudo conectar. Revise la señal.'); });
+  }
+  $('btnMedir').onclick = function(){ cargar(true); };
+  if (S) cargar(false);
+})();
+</script>
+</body>
+</html>
