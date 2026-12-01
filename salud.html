@@ -37,6 +37,11 @@
   .crec{font-size:13px;margin-top:3px}
   svg.sp{display:block;width:100%;height:34px;margin-top:4px}
   svg.sp path{fill:none;stroke:var(--acc);stroke-width:1.6;vector-effect:non-scaling-stroke}
+  .dep table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+  .dep td{padding:6px 4px;border-bottom:1px solid var(--bd);vertical-align:top}
+  .dep td.n{text-align:right;white-space:nowrap;font-weight:600}
+  #btnDepRev{width:100%}
+  #btnDepOk{width:100%;margin-top:10px;background:var(--acc);border-color:var(--acc);color:#fff}
   .hidden{display:none!important}
 </style>
 <link rel="manifest" href="manifest.json">
@@ -57,6 +62,10 @@
   <section class="card" id="cardTie"><h2>Tiempos de respuesta</h2>
     <p class="mut" style="margin:0 0 6px">Lo que tarda el servidor en las lecturas más pesadas. La barra llega al final en el nivel crítico.</p>
     <div id="tie"></div></section>
+  <section class="card dep"><h2>Depurar</h2>
+    <p class="mut" style="margin:0 0 8px">Quita filas y columnas vacías al final de las hojas del sistema (BD inventario, BD tareas, CATALOGOS y Formato diario) y borra los registros técnicos viejos. No borra datos de tareas, inventario ni formularios. Primero muestra lo que va a hacer.</p>
+    <button type="button" id="btnDepRev">Revisar qué se puede depurar</button>
+    <div id="dep"></div></section>
 </main>
 <script src="shim.js"></script>
 <script>
@@ -117,6 +126,38 @@
     }, function(){ $('btnMedir').disabled = false; msg('err', 'No se pudo conectar. Revise la señal.'); });
   }
   $('btnMedir').onclick = function(){ cargar(true); };
+  function pintarDep(d){
+    var h = '';
+    if (d.aplicado) h += '<div class="msg inf" style="margin-top:10px">Depuración hecha ' + esc(fec(d.hecho)) + '. Se liberaron ' + mill(d.total) + ' celdas' +
+      (d.logs.some(function(l){ return l.filas; }) ? ' y se borraron ' + d.logs.reduce(function(a, l){ return a + l.filas; }, 0) + ' registros técnicos viejos' : '') + '. Las barras ya muestran la medición nueva.</div>' +
+      (d.errores && d.errores.length ? '<div class="msg err">No se pudo en: ' + esc(d.errores.join(' · ')) + '</div>' : '');
+    else {
+      var nl = d.logs.reduce(function(a, l){ return a + l.filas; }, 0);
+      if (!d.total && !nl){ $('dep').innerHTML = '<p class="mut" style="margin-top:10px">No hay nada para depurar.</p>'; return; }
+      h += '<table>' + d.archivos.map(function(a){
+        return '<tr><td><b>' + esc(a.nombre) + '</b><div class="det">' + a.hojas.map(function(x){
+          return esc(x.hoja) + ': ' + (x.filas ? num(x.filas, 0) + ' filas' : '') + (x.filas && x.cols ? ' y ' : '') + (x.cols ? x.cols + ' columnas' : '');
+        }).join(' · ') + '</div></td><td class="n">' + mill(a.celdas) + '</td></tr>';
+      }).join('') + d.logs.filter(function(l){ return l.filas; }).map(function(l){
+        return '<tr><td><b>' + esc(l.hoja) + '</b><div class="det">Registros de más de ' + d.meses + ' meses</div></td><td class="n">' + num(l.filas, 0) + ' filas</td></tr>';
+      }).join('') + '<tr><td><b>Total celdas a liberar</b></td><td class="n">' + mill(d.total) + '</td></tr></table>' +
+        '<p class="mut">Se dejan 1.000 filas vacías de reserva en cada hoja. A las hojas que usan las fórmulas no se les quitan columnas.</p>' +
+        '<button type="button" id="btnDepOk">Sí, depurar ahora</button>';
+    }
+    $('dep').innerHTML = h;
+    if ($('btnDepOk')) $('btnDepOk').onclick = function(){ depurar(true); };
+  }
+  function depurar(aplicar){
+    $('btnDepRev').disabled = true; if ($('btnDepOk')) $('btnDepOk').disabled = true;
+    $('dep').innerHTML = '<p class="mut" style="margin-top:10px">' + (aplicar ? 'Depurando y midiendo de nuevo… tarda 1 a 2 minutos.' : 'Revisando las hojas… tarda alrededor de un minuto.') + '</p>';
+    A.llamar('getDepuracion', [S.usuario, S.pin, !!aplicar], function(r){
+      $('btnDepRev').disabled = false;
+      if (!r || !r.ok){ $('dep').innerHTML = '<div class="msg err" style="margin-top:10px">' + esc((r && r.error) || 'No se pudo.') + '</div>'; return; }
+      pintarDep(r);
+      if (aplicar) cargar(false);
+    }, function(){ $('btnDepRev').disabled = false; $('dep').innerHTML = '<div class="msg err" style="margin-top:10px">No se pudo conectar. Revise la señal.</div>'; });
+  }
+  $('btnDepRev').onclick = function(){ depurar(false); };
   if (S) cargar(false);
 })();
 </script>
