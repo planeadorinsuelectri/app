@@ -63,7 +63,7 @@
     <p class="mut" style="margin:0 0 6px">Lo que tarda el servidor en las lecturas más pesadas. La barra llega al final en el nivel crítico.</p>
     <div id="tie"></div></section>
   <section class="card dep"><h2>Depurar</h2>
-    <p class="mut" style="margin:0 0 8px">Quita filas y columnas vacías al final de las hojas del sistema (BD inventario, BD tareas, CATALOGOS y Formato diario) y borra los registros técnicos viejos. No borra datos de tareas, inventario ni formularios. Primero muestra lo que va a hacer.</p>
+    <p class="mut" style="margin:0 0 8px">Quita filas y columnas vacías al final de las hojas del sistema (BD inventario, BD tareas, CATALOGOS y Formato diario) y pasa los registros técnicos de más de 6 meses al archivo "Sistema Red eléctrica - Archivo depurado" (en la misma carpeta de la BD de tareas). No borra datos de tareas, inventario ni formularios. Primero muestra lo que va a hacer.</p>
     <button type="button" id="btnDepRev">Revisar qué se puede depurar</button>
     <div id="dep"></div></section>
 </main>
@@ -129,7 +129,8 @@
   function pintarDep(d){
     var h = '';
     if (d.aplicado) h += '<div class="msg inf" style="margin-top:10px">Depuración hecha ' + esc(fec(d.hecho)) + '. Se liberaron ' + mill(d.total) + ' celdas' +
-      (d.logs.some(function(l){ return l.filas; }) ? ' y se borraron ' + d.logs.reduce(function(a, l){ return a + l.filas; }, 0) + ' registros técnicos viejos' : '') + '. Las barras ya muestran la medición nueva.</div>' +
+      (d.logs.some(function(l){ return l.filas; }) ? ' y se pasaron ' + d.logs.reduce(function(a, l){ return a + l.filas; }, 0) + ' registros técnicos viejos al archivo depurado' : '') + '. Las barras ya muestran la medición nueva.' +
+      (d.copiaUrl ? ' <a href="' + esc(d.copiaUrl) + '" target="_blank" rel="noopener">Abrir archivo depurado</a>' : '') + '</div>' +
       (d.errores && d.errores.length ? '<div class="msg err">No se pudo en: ' + esc(d.errores.join(' · ')) + '</div>' : '');
     else {
       var nl = d.logs.reduce(function(a, l){ return a + l.filas; }, 0);
@@ -139,7 +140,7 @@
           return esc(x.hoja) + ': ' + (x.filas ? num(x.filas, 0) + ' filas' : '') + (x.filas && x.cols ? ' y ' : '') + (x.cols ? x.cols + ' columnas' : '');
         }).join(' · ') + '</div></td><td class="n">' + mill(a.celdas) + '</td></tr>';
       }).join('') + d.logs.filter(function(l){ return l.filas; }).map(function(l){
-        return '<tr><td><b>' + esc(l.hoja) + '</b><div class="det">Registros de más de ' + d.meses + ' meses</div></td><td class="n">' + num(l.filas, 0) + ' filas</td></tr>';
+        return '<tr><td><b>' + esc(l.hoja) + '</b><div class="det">Registros de más de ' + d.meses + ' meses (se copian antes de borrarlos)</div></td><td class="n">' + num(l.filas, 0) + ' filas</td></tr>';
       }).join('') + '<tr><td><b>Total celdas a liberar</b></td><td class="n">' + mill(d.total) + '</td></tr></table>' +
         '<p class="mut">Se dejan 1.000 filas vacías de reserva en cada hoja. A las hojas que usan las fórmulas no se les quitan columnas.</p>' +
         '<button type="button" id="btnDepOk">Sí, depurar ahora</button>';
