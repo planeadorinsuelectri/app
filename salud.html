@@ -89,8 +89,7 @@
     var peor = r.items.reduce(function(a, x){ return Math.max(a, x.nivel || 0); }, 0);
     var nAv = r.items.filter(function(x){ return x.nivel === 1; }).length, nCr = r.items.filter(function(x){ return x.nivel === 2; }).length;
     $('resumen').innerHTML = r.items.length ? '<b style="font-size:16px;color:var(--fg)">' + (peor === 2 ? '🔴 Hay ' + nCr + ' punto(s) crítico(s)' : peor === 1 ? '🟠 Hay ' + nAv + ' aviso(s)' : '🟢 Todo dentro de lo normal') + '</b><br>' +
-      'Última medición: ' + esc(fec(r.ultima)) + ' · se mide sola todos los días a las 5 a. m.' +
-      '<div class="res"><span class="pill ' + (r.telegram ? 'ok' : 'av') + '">Telegram ' + (r.telegram ? 'activo' : 'sin configurar') + '</span><span class="pill ok">Correo activo</span></div>'
+      'Última medición: ' + esc(fec(r.ultima)) + ' · se mide sola todos los días a las 5 a. m.'
       : 'Todavía no hay mediciones. Toque "Medir ahora".';
     $('arch').innerHTML = arch.map(function(x){
       var w = Math.min(100, x.pct), crec = '';
