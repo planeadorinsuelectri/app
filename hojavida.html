@@ -24,6 +24,7 @@
   .fila{display:flex;gap:8px}
   .fila>*{flex:1}
   .mut{color:var(--mut);font-size:13px}
+  #btnXls{width:100%;margin:0 0 12px;border-color:#1D6F42;color:#1D6F42}
   .msg{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
   .msg.err{background:#fee2e2;color:#991b1b}
   .msg.inf{background:var(--acc2);color:#92400e}
@@ -182,7 +183,8 @@
     var fu = {}; r.eventos.forEach(function(e){ fu[e.fuente] = (fu[e.fuente] || 0) + 1; });
     h += '<section class="card"><h2>Historial (' + r.eventos.length + ')</h2><div class="chips" id="chips"><button type="button" data-v="" class="' + (filtro ? '' : 'on') + '">Todo</button>' +
       Object.keys(fu).map(function(x){ return '<button type="button" data-v="' + esc(x) + '" class="' + (filtro === x ? 'on' : '') + '">' + esc(x) + ' (' + fu[x] + ')</button>'; }).join('') + '</div><div id="lista"></div></section>';
-    $('res').innerHTML = h;
+    $('res').innerHTML = '<button type="button" id="btnXls">⬇ Descargar Excel</button>' + h;
+    $('btnXls').onclick = descargarExcel;
     $('chips').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; filtro = b.dataset.v; pintar(); };
     var l = r.eventos.filter(function(e){ return !filtro || e.fuente === filtro; });
     $('lista').innerHTML = l.length ? l.slice(0, 400).map(function(e){
@@ -190,6 +192,110 @@
         '<span class="fu">' + esc(e.fuente) + '</span>' + (e.min ? '<span class="mut">' + e.min + ' min</span>' : '') + '</div>' +
         '<div class="ti">' + esc(e.titulo) + '</div>' + (e.detalle ? '<div class="de">' + esc(e.detalle) + '</div>' : '') + (e.extra ? '<div class="ex">' + esc(e.extra) + '</div>' : '') + '</div>';
     }).join('') + (l.length > 400 ? '<p class="mut">Se muestran los 400 más recientes.</p>' : '') : '<p class="mut">Sin registros.</p>';
+  }
+
+  /* ---------- descarga en Excel (.xlsx armado aquí mismo, sin librerías) ---------- */
+  var CRC = (function(){ var t = [], c, n, k; for (n = 0; n < 256; n++){ c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b){ var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files){   // [{n, d:Uint8Array}] sin compresión
+    var partes = [], central = [], off = 0, enc = new TextEncoder();
+    function u16(v){ return [v & 255, (v >>> 8) & 255]; } function u32(v){ return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+    files.forEach(function(f){
+      var nm = enc.encode(f.n), cr = crc32(f.d), L = f.d.length;
+      var loc = [].concat([0x50,0x4b,3,4], u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(L), u32(L), u16(nm.length), u16(0));
+      partes.push(new Uint8Array(loc), nm, f.d);
+      central.push(new Uint8Array([].concat([0x50,0x4b,1,2], u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(L), u32(L), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nm);
+      off += loc.length + nm.length + L;
+    });
+    var tc = central.reduce(function(a, x){ return a + x.length; }, 0);
+    var fin = new Uint8Array([].concat([0x50,0x4b,5,6], u16(0), u16(0), u16(files.length), u16(files.length), u32(tc), u32(off), u16(0)));
+    return new Blob(partes.concat(central, [fin]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function xe(t){ return String(t == null ? '' : t).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function colL(i){ var s = ''; i++; while (i){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function serial(d){ var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return null; return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000); }
+  /* celdas: string | number | {f:'yyyy-mm-dd'} fecha | {b:'texto'} negrita | {h:'texto'} título */
+  function hoja(filas, o){
+    o = o || {};
+    var rows = filas.map(function(fila, r){
+      return '<row r="' + (r + 1) + '">' + fila.map(function(v, c){
+        var ref = colL(c) + (r + 1), st = r === o.enc ? 1 : 0;
+        if (v == null || v === '') return st ? '<c r="' + ref + '" s="1"/>' : '';
+        if (typeof v === 'object' && v.f !== undefined){ var sn = serial(v.f); return sn == null ? '<c r="' + ref + '" t="inlineStr" s="3"><is><t>' + xe(v.f) + '</t></is></c>' : '<c r="' + ref + '" s="2"><v>' + sn + '</v></c>'; }
+        if (typeof v === 'object' && v.h !== undefined) return '<c r="' + ref + '" t="inlineStr" s="4"><is><t>' + xe(v.h) + '</t></is></c>';
+        if (typeof v === 'object' && v.b !== undefined) return '<c r="' + ref + '" t="inlineStr" s="5"><is><t>' + xe(v.b) + '</t></is></c>';
+        if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (st ? ' s="1"' : '') + '><v>' + v + '</v></c>';
+        return '<c r="' + ref + '" t="inlineStr" s="' + (st || 3) + '"><is><t xml:space="preserve">' + xe(v) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    var nc = filas.reduce(function(a, f){ return Math.max(a, f.length); }, 1);
+    var cols = '<cols>' + (o.anchos || []).map(function(w, i){ return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>';
+    var pane = o.enc != null ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + (o.enc + 1) + '" topLeftCell="A' + (o.enc + 2) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '';
+    var af = o.enc != null && filas.length > o.enc + 1 ? '<autoFilter ref="A' + (o.enc + 1) + ':' + colL(nc - 1) + filas.length + '"/>' : '';
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + pane +
+      (o.anchos ? cols : '') + '<sheetData>' + rows + '</sheetData>' + af + '</worksheet>';
+  }
+  function libro(hojas){
+    var enc = new TextEncoder(), f = [];
+    f.push({ n: '[Content_Types].xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      hojas.map(function(h, i){ return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>' });
+    f.push({ n: '_rels/.rels', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' });
+    f.push({ n: 'xl/workbook.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      hojas.map(function(h, i){ return '<sheet name="' + xe(h.nombre) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' +
+      hojas.map(function(h, i){ return h.filtro ? '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="' + i + '" hidden="1">\'' + xe(h.nombre) + '\'!' + h.filtro + '</definedName></definedNames>' : ''; }).filter(Boolean).slice(0, 1).join('') + '</workbook>' });
+    f.push({ n: 'xl/_rels/workbook.xml.rels', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      hojas.map(function(h, i){ return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId' + (hojas.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' });
+    f.push({ n: 'xl/styles.xml', d: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>' +
+      '<fonts count="4"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF28401"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+      '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' });
+    hojas.forEach(function(h, i){ f.push({ n: 'xl/worksheets/sheet' + (i + 1) + '.xml', d: h.xml }); });
+    return zip(f.map(function(x){ return { n: x.n, d: enc.encode(x.d) }; }));
+  }
+  function descargarExcel(){
+    var r = R, k = r.kpi, mina = r.mina === 'ED' ? 'El Descanso' : 'Pribbenow';
+    var nombre = r.tipo === 'PALA' ? r.equipo : (r.tipo === 'CABLE' ? 'Cable ' : r.tipo === 'CAJA' ? 'Caja ' : 'Torre ') + r.numero + ' · ' + mina;
+    var hoy = new Date(), hoyTxt = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+    var fd = function(d){ return d ? { f: String(d) } : '–'; };
+    var res = [[{ h: 'Hoja de vida · ' + nombre }], ['Generado', { f: hoyTxt }], []];
+    if (r.tipo !== 'PALA'){
+      if (r.actual.length) r.actual.forEach(function(a){
+        res.push([{ b: 'Estado actual' }, [a.numero, [a.tipo, a.voltaje].filter(Boolean).join(' · '), a.estado, 'en ' + (a.ubicacion || '–') + (a.equipo ? ' (' + a.equipo + ')' : ''), a.posicion, a.detalles].filter(Boolean).join(' — ')]);
+      });
+      else res.push([{ b: 'Estado actual' }, 'No está en el inventario actual']);
+      res.push([]);
+    }
+    res.push([{ b: 'Indicador' }, { b: 'Valor' }]);
+    var K = r.tipo === 'PALA' ? [['Down eléctricos (PeopleSoft)', k.downEventos], ['Horas de down eléctrico', Math.round((k.downHoras || 0) * 10) / 10], ['Promedio por falla (MTTR, h)', Math.round((k.mttr || 0) * 10) / 10],
+        ['Días entre fallas (promedio)', k.entreFallasDias == null ? '–' : k.entreFallasDias], ['Último down eléctrico', fd(k.ultimoDown)], ['Tareas registradas', k.tareas], ['Último PM', fd(k.ultimoPM)], ['PM en total', k.pms]]
+      : r.tipo === 'CABLE' ? [['Posipines cambiados', k.posipines], ['Fallas registradas', k.fallas], ['Reparaciones', k.reparaciones], ['Movimientos', k.movimientos],
+        ['Última prueba de aislamiento', k.ultimaPrueba ? fd(k.ultimaPrueba.fecha) : '–'], ['Resultado última prueba', k.ultimaPrueba ? [k.ultimaPrueba.valor, k.ultimaPrueba.resultado].filter(Boolean).join(' · ') : '–']]
+      : [['Inspecciones (incluye PM)', k.inspecciones], ['Reparaciones', k.reparaciones], ['Hallazgos registrados', k.hallazgos], ['Movimientos', k.movimientos], ['Última inspección', fd(k.ultimaInspeccion)]];
+    K.forEach(function(x){ res.push(x); });
+    var hojas = [{ nombre: 'Resumen', xml: hoja(res, { anchos: [32, 70] }) }];
+    var fr = [['Pieza / causa', 'Veces', 'Última vez', 'Cada cuánto (días)']].concat(r.frecuencia.map(function(x){ return [x.k, x.veces, fd(x.ultima), x.cadaDias == null ? '' : x.cadaDias]; }));
+    hojas.push({ nombre: 'Cada cuánto falla', xml: hoja(fr, { enc: 0, anchos: [40, 10, 14, 18] }) });
+    if (r.tipo === 'PALA' && r.drummond.length){
+      var dr = [['Categoría', 'Eventos', 'Horas']].concat(r.drummond.map(function(x){ return [x.k, x.eventos, Math.round((x.horas || 0) * 10) / 10]; }));
+      hojas.push({ nombre: 'Drummond', xml: hoja(dr, { enc: 0, anchos: [40, 10, 10] }) });
+    }
+    var ev = [['Fecha', 'Hora', 'Fuente', 'Evento', 'Detalle', 'Más datos', 'Minutos', 'Solo mencionado']].concat(r.eventos.map(function(e){
+      return [fd(e.fecha), e.hora ? String(e.hora).slice(0, 5) : '', e.fuente, e.titulo, e.detalle, e.extra, e.min ? Number(e.min) : '', e.mencion ? 'Sí' : ''];
+    }));
+    hojas.push({ nombre: 'Historial', xml: hoja(ev, { enc: 0, anchos: [12, 7, 16, 40, 60, 40, 9, 10] }) });
+    var b = libro(hojas), a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = ('HV ' + nombre + ' ' + hoyTxt).replace(/[\\/:*?"<>|·]+/g, ' ').replace(/\s+/g, '_') + '.xlsx';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
 })();
 </script>
