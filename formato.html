@@ -28,6 +28,7 @@
   button{font:600 14px system-ui,sans-serif;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--ln);background:var(--card);color:var(--tx)}
   button.pri{background:var(--acc);border-color:var(--acc);color:#111}
   button.mini{padding:4px 9px;font-size:12px}
+  a.mini,#btnCompartir{display:inline-block;padding:9px 12px;font:600 14px system-ui,sans-serif;border:1px solid var(--ln);border-radius:8px;margin:8px 6px 0 0;text-decoration:none;color:var(--tx);background:var(--card)}
   #login{max-width:360px;margin:40px auto}
   #login input{margin-bottom:10px}
   .msg{border-radius:10px;padding:10px 12px;margin-bottom:12px}
@@ -277,6 +278,7 @@
   };
 
   /* ---------- descargar el turno guardado (Excel o PDF) ---------- */
+  var ultimaUrl = '';
   function descargar(tipo){
     if (!F) return;
     if (!F.guardado){ mostrar('err', 'Ese turno todavía no está guardado. Toque "Guardar turno" y luego descárguelo.'); return; }
@@ -288,10 +290,22 @@
       if (!r || !r.ok){ mostrar('err', esc((r && r.error) || 'No se pudo descargar.')); return; }
       var bin = atob(r.b64), arr = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      var blob = new Blob([arr], { type: r.tipo === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = r.nombre;
-      document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-      mostrar('ok', 'Descargado: ' + esc(r.nombre) + '. Queda en la carpeta Descargas del celular o del computador.');
+      var mime = r.tipo === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      var blob = new Blob([arr], { type: mime });
+      if (ultimaUrl) URL.revokeObjectURL(ultimaUrl);
+      ultimaUrl = URL.createObjectURL(blob);
+      var archivo = null;
+      try { archivo = new File([blob], r.nombre, { type: mime }); } catch (_) {}
+      var comparte = !!(archivo && navigator.canShare && navigator.canShare({ files: [archivo] }));
+      // En el celular (app instalada) la descarga automática a veces no queda: se deja el botón para tocarlo
+      mostrar('ok', 'Listo: <b>' + esc(r.nombre) + '</b>.<br>' +
+        '<a class="mini" id="lnkBajar" href="' + ultimaUrl + '" download="' + esc(r.nombre) + '">⬇ Descargar archivo</a> ' +
+        (comparte ? '<button type="button" class="mini" id="btnCompartir">Compartir / guardar en…</button> ' : '') +
+        (r.tipo === 'pdf' ? '<a class="mini" href="' + ultimaUrl + '" target="_blank" rel="noopener">Ver PDF</a>' : '') +
+        '<br><span class="mut">' + (comparte ? 'Si no aparece en Descargas, use "Compartir / guardar en…" y elija Drive, WhatsApp o Archivos.' : 'Si no aparece en Descargas, toque "Descargar archivo" de nuevo.') + '</span>');
+      if (comparte) $('btnCompartir').onclick = function(){
+        navigator.share({ files: [archivo], title: r.nombre }).catch(function(){});
+      };
     }).withFailureHandler(function(e){
       b.disabled = false; b.textContent = txt;
       mostrar('err', 'No se pudo descargar: ' + esc(e && e.message || 'sin conexión'));
