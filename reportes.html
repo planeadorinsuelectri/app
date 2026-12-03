@@ -469,11 +469,16 @@
     }).withFailureHandler(function(e){ b.disabled = false; b.textContent = 'Generar'; mostrar('err', 'No se pudo conectar: ' + esc(e && e.message || '')); })
       .getInformeTorresCajas(ses.usuario, ses.pin, +$('itcMes').value, +$('itcAnio').value);
   };
-  var LIB_PPT_ITC = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+  var LIB_PPT_ITC = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js', LIB_ZIP_ITC = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+  function itcCarga(url, listo, ok, ko){
+    if (listo()){ ok(); return; }
+    var s = document.createElement('script'); s.src = url;
+    s.onload = function(){ listo() ? ok() : ko(); }; s.onerror = ko; document.head.appendChild(s);
+  }
   function itcLib(ok, ko){
-    if (window.PptxGenJS){ ok(); return; }
-    var s = document.createElement('script'); s.src = LIB_PPT_ITC;
-    s.onload = function(){ window.PptxGenJS ? ok() : ko(); }; s.onerror = ko; document.head.appendChild(s);
+    itcCarga(LIB_PPT_ITC, function(){ return !!window.PptxGenJS; }, function(){
+      itcCarga(LIB_ZIP_ITC, function(){ return !!(window.JSZip && JSZip.loadAsync); }, ok, ko);
+    }, ko);
   }
   $('btnItcPpt').onclick = function(){
     if (!IR) return;
@@ -481,7 +486,7 @@
     itcLib(function(){
       try {
         var p = new PptxGenJS(), nom = itcArmar(p, IR);
-        p.write({ outputType: 'blob' }).then(function(blob){
+        p.write({ outputType: 'blob' }).then(function(b0){ return itc3D(b0, JSZip); }).then(function(blob){
           b.disabled = false; b.textContent = '⬇ PowerPoint';
           itcBlob = new File([blob], nom, { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
           var url = URL.createObjectURL(itcBlob);
@@ -579,16 +584,16 @@
     kpi(s, T.confPct, '% CONFORMIDAD', 534, 54, 168, 40, COL.acero);
     rect(s, 14, 98, 692, 298, COL.blanco);
     var ub = G.torresUbic.length ? G.torresUbic : [['Sin datos', 0, 0]];
-    s.addChart(p.ChartType.bar, [
+    s.addChart(p.ChartType.bar3d, [
       { name: 'Conformes', labels: ub.map(function(x){ return x[0]; }), values: ub.map(function(x){ return x[1]; }) },
       { name: 'Con hallazgo', labels: ub.map(function(x){ return x[0]; }), values: ub.map(function(x){ return x[2]; }) }],
       ejes({ x: X(18), y: Y(101), w: W(340), h: H(144), barDir: 'col', barGrouping: 'stacked', chartColors: ['5B9BD5', 'ED7D31'], title: 'Inspecciones por ubicación',
-        showLegend: true, legendPos: 'b', legendFontSize: 8, dataLabelPosition: 'ctr' }));
+        showLegend: true, legendPos: 'b', legendFontSize: 8, bar3DShape: 'box', v3DRotX: 15, v3DRotY: 20, v3DRAngAx: true }));
     torta(s, 'Distribución por tipo de torre', G.torresTipo, G.torresTipo.length ? G.torresTipo.map(function(x){ return x[2]; }) : ['A5A5A5'], 362, 101, 340, 144, 'r');
     var cp = G.torresComp.length ? G.torresComp.slice().reverse() : [['Sin datos', 0]];
-    s.addChart(p.ChartType.bar, [{ name: 'Hallazgos', labels: cp.map(function(x){ return x[0]; }), values: cp.map(function(x){ return x[1]; }) }],
+    s.addChart(p.ChartType.bar3d, [{ name: 'Hallazgos', labels: cp.map(function(x){ return x[0]; }), values: cp.map(function(x){ return x[1]; }) }],
       ejes({ x: X(18), y: Y(249), w: W(340), h: H(144), barDir: 'bar', chartColors: ['5B9BD5'], title: 'Hallazgos por componente', showLegend: false,
-        catAxisLabelFontSize: 7, dataLabelPosition: 'outEnd' }));
+        catAxisLabelFontSize: 7, catAxisLabelFrequency: 1, barGapWidthPct: 60, bar3DShape: 'box', v3DRotX: 15, v3DRotY: 20, v3DRAngAx: true }));
     var pa = G.torresPareto.length ? G.torresPareto : [['Sin datos', 0, 0]], lab = pa.map(function(x){ return x[0]; });
     s.addChart([
       { type: p.ChartType.bar, data: [{ name: 'Hallazgos', labels: lab, values: pa.map(function(x){ return x[1]; }) }],
@@ -615,6 +620,27 @@
     rect(s, 18, 352, 684, 13, COL.amarillo); caja(s, 'CIERRE DEL MES', 24, 352, 300, 13, { bold: true, size: 8, color: '1A1A1A' });
     caja(s, T.torresCierre, 18, 366, 684, 30, { italic: true, size: 8 });
     return 'Informe_Torres_y_Cajas_' + per.replace(/\s+/g, '_') + '.pptx';
+  }
+  /* Tortas en 3D: la librería no las trae, se cambian en el archivo ya armado */
+  function itc3D(blob, JSZip){
+    return JSZip.loadAsync(blob).then(function(z){
+      var fs = Object.keys(z.files).filter(function(n){ return /^ppt\/charts\/chart\d+\.xml$/.test(n); });
+      return Promise.all(fs.map(function(n){
+        return z.file(n).async('string').then(function(x){
+          if (x.indexOf('<c:pieChart>') >= 0) {
+            x = x.replace('<c:pieChart>', '<c:pie3DChart>').replace('</c:pieChart>', '</c:pie3DChart>').replace(/<c:firstSliceAng[^>]*\/>/g, '');
+            if (x.indexOf('<c:view3D>') < 0) x = x.replace('<c:plotArea>', '<c:view3D><c:rotX val="30"/><c:rotY val="0"/><c:rAngAx val="0"/></c:view3D><c:plotArea>');
+          }
+          if (x.indexOf('<c:bar3DChart>') >= 0) x = x.replace(/<c:dLblPos [^>]*\/>/g, '');
+          z.file(n, x);
+        });
+      })).then(function(){
+        // archivo nuevo sin entradas de carpeta (Drive y OneDrive las rechazan)
+        var nz = new JSZip(), ns = Object.keys(z.files).filter(function(n){ return !z.files[n].dir; });
+        return Promise.all(ns.map(function(n){ return z.file(n).async('uint8array').then(function(d){ nz.file(n, d, { createFolders: false }); }); }))
+          .then(function(){ return nz.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }); });
+      });
+    });
   }
 
   run().withSuccessHandler(function(x){ $('dlUsuarios').innerHTML = x.usuarios.map(function(v){ return '<option value="' + esc(v) + '">'; }).join(''); }).getInicioRevision();
