@@ -120,7 +120,7 @@
   <section class="card hidden" id="cardParte">
     <h2>Parte del PM</h2>
     <p class="mut" style="margin:0" id="lblPm"></p>
-    <div class="seg" id="parte" style="margin-top:8px"><button type="button" data-v="CIRCUITO">Circuito 8 kV</button><button type="button" data-v="TORRES">Torres pasacables</button></div>
+    <div class="seg" id="parte" style="margin-top:8px"><button type="button" data-v="CIRCUITO">Circuito</button><button type="button" data-v="TORRES">Torres pasacables</button></div>
   </section>
 
   <section class="card hidden" id="cardDatos">
@@ -139,7 +139,7 @@
   </section>
 
   <section class="card hidden" id="cardCircuito">
-    <h2>Circuito 8 kV</h2>
+    <h2>Circuito</h2>
     <div class="row3">
       <div><label for="circuito">Circuito</label><input id="circuito" list="dlCircuitos" autocomplete="off" autocapitalize="characters"></div>
       <div><label for="subestacion">Subestación #</label><input id="subestacion" autocomplete="off" autocapitalize="characters"></div>
@@ -570,7 +570,7 @@
     if (!p.equipo) return 'Falta el equipo.';
     if (!p.mina) return 'Elija la mina del equipo.';
     if (!p.idPm) return 'Elija PM nuevo o el PM que va a completar.';
-    if (!p.parte) return 'Elija circuito 8 kV o torres pasacables.';
+    if (!p.parte) return 'Elija circuito o torres pasacables.';
     if (!p.fecha) return 'Falta la fecha.';
     if (!p.hIni || !p.hFin) return 'Faltan la hora inicial y la final.';
     if (!p.grupo) return 'Falta el grupo.';
