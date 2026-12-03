@@ -226,7 +226,8 @@
 
   function avisos(r){
     var l = [];
-    if (r.guardado) l.push('Este turno ya está guardado en "' + esc(r.archivo) + '". Si guarda de nuevo, se reemplaza.');
+    if (r.fuente === 'guardado') l.push('Se cargó la versión guardada de este turno, con sus correcciones. Si guarda de nuevo, se reemplaza. <button type="button" class="mini" id="btnReportes">Volver a armar desde los reportes</button>');
+    else if (r.guardado) l.push('Este turno ya está guardado en "' + esc(r.archivo) + '". Este formato se armó de nuevo desde los reportes: si lo guarda, reemplaza la versión guardada y sus correcciones.');
     if (r.masDe26) l.push('El turno tiene más actividades de las que caben en el formato (' + MAX_ACT + ').');
     (r.revisar || []).forEach(function(x){ l.push(esc(x)); });
     var n = r.actividades.filter(function(a){ return alertas(a).length; }).length;
@@ -234,9 +235,10 @@
     return l;
   }
 
-  $('btnGenerar').onclick = function(){
+  function generar(modo){
     if (cambiado && !confirm('Hay cambios sin guardar. ¿Generar de nuevo y perderlos?')) return;
-    filtro = { fecha: $('fFecha').value, area: $('fArea').value, grupo: $('fGrupo').value, turno: $('fTurno').value };
+    if (modo === 'reportes' && !confirm('Se arma el formato otra vez desde los reportes. Lo que corrigió a mano no aparece; si guarda, reemplaza la versión guardada. ¿Seguir?')) return;
+    if (modo !== 'reportes') filtro = { fecha: $('fFecha').value, area: $('fArea').value, grupo: $('fGrupo').value, turno: $('fTurno').value };
     ls('fd_filtro', filtro);
     $('btnGenerar').disabled = true; $('btnGenerar').textContent = 'Generando…'; mostrar('', '');
     run().withSuccessHandler(function(r){
@@ -252,8 +254,10 @@
     }).withFailureHandler(function(e){
       $('btnGenerar').disabled = false; $('btnGenerar').textContent = 'Generar formato';
       mostrar('err', 'No se pudo generar: ' + esc(e && e.message || 'sin conexión'));
-    }).getFormatoDiario(ses.usuario, ses.pin, filtro);
-  };
+    }).getFormatoDiario(ses.usuario, ses.pin, filtro, modo || '');
+  }
+  $('btnGenerar').onclick = function(){ generar(''); };
+  document.addEventListener('click', function(ev){ if (ev.target && ev.target.id === 'btnReportes') generar('reportes'); });
 
   $('btnGuardar').onclick = function(){
     if (!F) return;
