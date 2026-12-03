@@ -45,6 +45,8 @@
   .alerta{font-size:11px;color:var(--err);font-weight:600;white-space:nowrap}
   .barra{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
   .barra span{margin-right:auto;color:var(--mut)}
+  .barra .bajar{background:var(--card);border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:10px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}
+  .barra .bajar:disabled{opacity:.5}
   .hidden{display:none!important}
   .mut{color:var(--mut)}
   .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:10px}
@@ -125,6 +127,8 @@
 
 <div class="barra hidden" id="barra">
   <span id="estadoBarra"></span>
+  <button type="button" class="bajar" id="btnXls" title="Descargar el turno guardado en Excel">⬇ Excel</button>
+  <button type="button" class="bajar" id="btnPdf" title="Descargar el turno guardado en PDF">⬇ PDF</button>
   <button type="button" class="pri" id="btnGuardar">Guardar turno</button>
 </div>
 
@@ -240,7 +244,8 @@
       if (!r.ok){ mostrar('err', esc(r.error)); return; }
       F = r; cambiado = false; pintar();
       $('formato').classList.remove('hidden');
-      $('barra').classList.toggle('hidden', !r.edita);
+      $('barra').classList.remove('hidden');
+      $('btnGuardar').classList.toggle('hidden', !r.edita);
       $('estadoBarra').textContent = r.mina + ' · Grupo ' + filtro.grupo + ' · ' + r.pestana;
       var l = avisos(r);
       mostrar(l.length ? 'warn' : 'ok', l.length ? l.join('<br>') : 'Formato generado. Revíselo, corrija lo que haga falta y guarde el turno.');
@@ -266,6 +271,30 @@
       mostrar('err', 'No se pudo guardar: ' + esc(e && e.message || 'sin conexión'));
     }).guardarFormatoDiario(ses.usuario, ses.pin, filtro, datos);
   };
+
+  /* ---------- descargar el turno guardado (Excel o PDF) ---------- */
+  function descargar(tipo){
+    if (!F) return;
+    if (!F.guardado){ mostrar('err', 'Ese turno todavía no está guardado. Toque "Guardar turno" y luego descárguelo.'); return; }
+    if (cambiado){ mostrar('err', 'Tiene cambios sin guardar. Guarde el turno primero para que la descarga salga con esos cambios.'); return; }
+    var b = $(tipo === 'pdf' ? 'btnPdf' : 'btnXls'), txt = b.textContent;
+    b.disabled = true; b.textContent = 'Preparando…';
+    run().withSuccessHandler(function(r){
+      b.disabled = false; b.textContent = txt;
+      if (!r || !r.ok){ mostrar('err', esc((r && r.error) || 'No se pudo descargar.')); return; }
+      var bin = atob(r.b64), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var blob = new Blob([arr], { type: r.tipo === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = r.nombre;
+      document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      mostrar('ok', 'Descargado: ' + esc(r.nombre) + '. Queda en la carpeta Descargas del celular o del computador.');
+    }).withFailureHandler(function(e){
+      b.disabled = false; b.textContent = txt;
+      mostrar('err', 'No se pudo descargar: ' + esc(e && e.message || 'sin conexión'));
+    }).exportarFormatoDiario(ses.usuario, ses.pin, filtro, tipo);
+  }
+  $('btnXls').onclick = function(){ descargar('xlsx'); };
+  $('btnPdf').onclick = function(){ descargar('pdf'); };
 
   function entrar(){
     $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('btnSalir').classList.remove('hidden');
