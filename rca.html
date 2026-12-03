@@ -392,8 +392,9 @@ window.TB = (function(){
     X.porCrew = contar(crit, function(r){ return r.crew; }).sort(function(a, b){ return b.n - a.n; });
     var mm = {};
     D.forEach(function(r){ var g = mm[r.mes] = mm[r.mes] || { mes: r.mes, cr: 0, dif: 0 }; if (r.crit) g.cr++; if (r.obj != null) g.dif += r.real - r.obj; });
-    X.mensual = Object.keys(mm).sort().filter(enHist).map(function(k){ return mm[k]; });
     var m0 = desde.slice(0, 7), m1 = hasta.slice(0, 7);
+    // la tendencia mensual llega hasta el mes elegido (no muestra los meses siguientes)
+    X.mensual = Object.keys(mm).sort().filter(enHist).filter(function(k){ return k <= m1; }).map(function(k){ return mm[k]; });
     X.ind = IDX.filter(function(r){ return r.mes >= m0 && r.mes <= m1; });
     return X;
   }
