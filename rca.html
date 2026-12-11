@@ -101,6 +101,7 @@
   .tb-nav{display:flex;flex-wrap:wrap;gap:6px}
   .tb-nav a{font-size:12px;color:var(--t1);text-decoration:none;background:var(--b1);border:1px solid var(--bl0);border-radius:6px;padding:5px 10px}
   .tb-nav a:hover{color:var(--t0);border-color:var(--or)}
+  .tb-sobre{width:100%;border-collapse:collapse;font-size:13px}.tb-sobre th,.tb-sobre td{padding:6px 8px;border-bottom:1px solid var(--bd,#e3e3e3);text-align:left}.tb-sobre .n{text-align:right}.tb-sobre td.n b{color:#ef4444}.tb-sobre .tb-tot td{font-weight:700;border-top:2px solid var(--bd,#ccc)}
   .tb-g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
   .tb-g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
   .tb-c{background:var(--b1);border:1px solid var(--bl0);border-radius:10px;padding:14px 16px;min-width:0;position:relative}
@@ -217,7 +218,7 @@
     <section id="t-cas">
       <div class="tw"><table><thead><tr>
         <th>Fecha</th><th>Hora</th><th>Hora fin</th><th>Turno</th><th>Grupo</th><th>Equipo</th><th>Categoría</th><th>Mina</th>
-        <th class="n">Real</th><th class="n">Objetivo</th><th class="n">Exceso</th><th class="n">% crít.</th><th>Tarea / RCA</th><th>Estado RCA</th>
+        <th class="n">Real</th><th class="n">Objetivo</th><th class="n">Exceso</th><th class="n" title="Minutos por encima del objetivo + 50 %">Sobre límite</th><th class="n">% crít.</th><th>Tarea / RCA</th><th>Estado RCA</th>
       </tr></thead><tbody id="tbCasos"></tbody></table></div>
       <p class="mut" id="nCasos" style="font-size:12px"></p>
 
@@ -264,11 +265,11 @@
     <section id="t-par" class="hidden">
       <div class="card">
         <h2>Por categoría</h2>
-        <div class="tw" style="max-height:none"><table><thead><tr><th>Categoría</th><th class="n">Casos</th><th class="n">Críticos</th><th class="n">% críticos</th><th class="n">Min excedidos (críticos)</th><th class="n">Min excedidos (todos)</th></tr></thead><tbody id="tbCat"></tbody></table></div>
+        <div class="tw" style="max-height:none"><table><thead><tr><th>Categoría</th><th class="n">Casos</th><th class="n">Críticos</th><th class="n">% críticos</th><th class="n">Min excedidos (críticos)</th><th class="n" title="Minutos por encima del objetivo + 50 %">Min sobre límite (50 %)</th><th class="n">Min excedidos (todos)</th></tr></thead><tbody id="tbCat"></tbody></table></div>
       </div>
       <div class="card">
         <h2>Por mina</h2>
-        <div class="tw" style="max-height:none"><table><thead><tr><th>Mina</th><th class="n">Casos</th><th class="n">Críticos</th><th class="n">% críticos</th><th class="n">Min excedidos (críticos)</th><th class="n">Min excedidos (todos)</th></tr></thead><tbody id="tbMina"></tbody></table></div>
+        <div class="tw" style="max-height:none"><table><thead><tr><th>Mina</th><th class="n">Casos</th><th class="n">Críticos</th><th class="n">% críticos</th><th class="n">Min excedidos (críticos)</th><th class="n" title="Minutos por encima del objetivo + 50 %">Min sobre límite (50 %)</th><th class="n">Min excedidos (todos)</th></tr></thead><tbody id="tbMina"></tbody></table></div>
       </div>
       <div class="grid2">
         <div class="card"><h2>Críticos por equipo</h2><div id="hEq"></div></div>
@@ -344,6 +345,7 @@ window.TB = (function(){
         D = r.filas.map(function(f){
           return { fecha: f[0], mes: String(f[0]).slice(0, 7), hora: f[1], equipo: f[2], modelo: f[3], cat: f[4], mina: f[5], turno: f[6], crew: String(f[7] || '—'),
             real: Number(f[8]) || 0, obj: f[9] == null || f[9] === '' ? null : Number(f[9]), crit: f[10] === 1 };
+        }).map(function(r){ r.sobre = r.crit && r.obj != null ? r.real - r.obj * 1.5 : 0; return r;
         });
         IDX = (r.indicadores || []).map(function(x){ return { mes: x[0], mina: x[1], item: x[2], ind: x[3], p: Number(x[4]) || 0 }; });
         gen = r.generado || ''; edita = !!r.edita;
@@ -370,19 +372,35 @@ window.TB = (function(){
     var o = {}; rs.forEach(function(r){ var k = f(r); o[k] = (o[k] || 0) + 1; });
     return Object.keys(o).map(function(k){ return { k: k, n: o[k] }; });
   }
+  /* minutos por encima del límite crítico (objetivo + 50 %) por actividad y mina: total y promedio por caso crítico */
+  function tablaSobre(X){
+    var celda = function(t, n){ return n ? '<b>' + f2(t) + '</b><br><span class="tb-nota">' + n + ' crít. · prom ' + f2(t / n) + '</span>' : '<span class="tb-nota">—</span>'; };
+    var tot = {}; MINAS.forEach(function(m){ tot[m] = { t: 0, n: 0 }; });
+    var filas = CATS.map(function(c){
+      var a = X.cats[c];
+      MINAS.forEach(function(m){ tot[m].t += a.minas[m].sobre; tot[m].n += a.minas[m].cr; });
+      return '<tr><td>' + esc(c) + '</td>' + MINAS.map(function(m){ return '<td class="n">' + celda(a.minas[m].sobre, a.minas[m].cr) + '</td>'; }).join('') + '<td class="n">' + celda(a.sobre, a.cr) + '</td></tr>';
+    }).join('');
+    filas += '<tr class="tb-tot"><td>Total</td>' + MINAS.map(function(m){ return '<td class="n">' + celda(tot[m].t, tot[m].n) + '</td>'; }).join('') + '<td class="n">' + celda(X.sobre, X.cr) + '</td></tr>';
+    return '<div class="tb-c"><h3>Minutos sobre el límite crítico (objetivo + 50 %) por actividad y mina</h3><div style="overflow-x:auto"><table class="tb-sobre"><thead><tr><th>Actividad</th>' +
+      MINAS.map(function(m){ return '<th class="n">' + MINA_COR[m] + '</th>'; }).join('') + '<th class="n">Total</th></tr></thead><tbody>' + filas + '</tbody></table></div>' +
+      '<p class="tb-nota">Ejemplo: real 54,4 min con objetivo 30 → límite 45 → 9,4 min sobre el límite. Solo cuentan los casos críticos.</p></div>';
+  }
   function calc(){
     var rs = D.filter(function(r){ return r.fecha >= desde && r.fecha <= hasta; });
     var conObj = rs.filter(function(r){ return r.obj != null; });
     var crit = rs.filter(function(r){ return r.crit; });
     var X = { rs: rs, crit: crit, ev: rs.length, cr: crit.length,
       dif: sum(conObj, function(r){ return r.real - r.obj; }), cats: {} };
+    X.sobre = sum(crit, function(r){ return r.sobre; });
     CATS.forEach(function(c){
       var rc = rs.filter(function(r){ return r.cat === c; }), cc = rc.filter(function(r){ return r.crit; });
-      var a = { rs: rc, ev: rc.length, cr: cc.length, minas: {} };
+      var a = { rs: rc, ev: rc.length, cr: cc.length, sobre: sum(cc, function(r){ return r.sobre; }), minas: {} };
       a.crew = contar(cc, function(r){ return r.crew; }).sort(function(x, y){ return y.n - x.n; });
       MINAS.forEach(function(m){
         var rm = rc.filter(function(r){ return r.mina === m; }), ro = rm.filter(function(r){ return r.obj != null; });
-        a.minas[m] = { rs: rm, prom: rm.length ? sum(rm, function(r){ return r.real; }) / rm.length : 0, obj: ro.length ? sum(ro, function(r){ return r.obj; }) / ro.length : 0 };
+        var cm = rm.filter(function(r){ return r.crit; });
+        a.minas[m] = { cr: cm.length, sobre: sum(cm, function(r){ return r.sobre; }), rs: rm, prom: rm.length ? sum(rm, function(r){ return r.real; }) / rm.length : 0, obj: ro.length ? sum(ro, function(r){ return r.obj; }) / ro.length : 0 };
       });
       X.cats[c] = a;
     });
@@ -424,7 +442,9 @@ window.TB = (function(){
     // ---- Movimientos de cable (diapositiva 2)
     h += '<section class="tb-sec" id="tb-mov"><div class="tb-sh"><h2>Movimientos de cable</h2></div>' +
       '<div class="tb-g2"><div class="tb-c tb-big"><div class="l">Cantidad de movimientos</div><div class="v">' + f0(X.ev) + '</div></div>' +
-      '<div class="tb-c tb-big"><div class="l">Diferencia en (min) vs tiempos objetivos</div><div class="v ' + (X.dif <= 0 ? 'tb-g' : 'tb-r') + '">' + f2(X.dif) + (X.dif <= 0 ? ' ✓' : '') + '</div></div></div>' +
+      '<div class="tb-c tb-big"><div class="l">Diferencia en (min) vs tiempos objetivos</div><div class="v ' + (X.dif <= 0 ? 'tb-g' : 'tb-r') + '">' + f2(X.dif) + (X.dif <= 0 ? ' ✓' : '') + '</div></div>' +
+      '<div class="tb-c tb-big"><div class="l">Min sobre el límite (objetivo + 50 %)</div><div class="v ' + (X.sobre > 0 ? 'tb-r' : 'tb-g') + '">' + f2(X.sobre) + '</div><div class="l" style="text-transform:none">' + f0(X.cr) + ' críticos · promedio ' + f2(X.cr ? X.sobre / X.cr : 0) + ' min</div></div></div>' +
+      tablaSobre(X) +
       '<div class="tb-g3"><div class="tb-c"><h3>Criticidad por eventos</h3><div class="tb-ch" id="tbCrit"></div></div>' +
       '<div class="tb-c"><h3>Casos críticos por tipo de actividad</h3><div class="tb-ch" id="tbEmbudo"></div></div>' +
       '<div class="tb-c"><h3>Casos críticos por EQUIPO</h3><div class="tb-ch" id="tbEquipo"></div></div></div>' +
@@ -977,13 +997,13 @@ window.TB = (function(){
         : (c.critico ? (c.deExcel ? '<span class="pill p-Sin">Sin RCA en Excel</span>' : '<span class="pill p-Sin">Pendiente de enlazar</span>') : '<span class="mut">—</span>');
       return '<tr data-k="' + esc(c.key) + '"' + (c.key === sel ? ' class="sel"' : '') + '><td>' + esc(c.fecha) + '</td><td>' + esc(c.hora) + '</td><td class="mut" title="Calculada: hora + minutos reales">' + esc(horaFin(c)) + '</td><td>' + esc(c.turno) + '</td><td>' + esc(c.crew) + '</td><td>' + esc(c.equipo) +
         '</td><td>' + esc(c.categoria) + '</td><td>' + esc(c.minaDr) + '</td><td class="n">' + dec(c.real) + '</td><td class="n">' + dec(c.obj) +
-        '</td><td class="n' + (c.critico ? ' crit' : '') + '">' + dec(c.exceso) + '</td><td class="n' + (c.critico ? ' crit' : '') + '">' + dec(c.pct) + '%</td><td>' + tar + '</td><td>' + pillEstado(c.estado) + '</td></tr>';
-    }).join('') || '<tr><td colspan="14" class="mut">Sin casos con estos filtros.</td></tr>';
+        '</td><td class="n' + (c.critico ? ' crit' : '') + '">' + dec(c.exceso) + '</td><td class="n' + (c.critico ? ' crit' : '') + '">' + (c.critico ? dec(c.sobre) : '<span class="mut">—</span>') + '</td><td class="n' + (c.critico ? ' crit' : '') + '">' + dec(c.pct) + '%</td><td>' + tar + '</td><td>' + pillEstado(c.estado) + '</td></tr>';
+    }).join('') || '<tr><td colspan="15" class="mut">Sin casos con estos filtros.</td></tr>';
     $('nCasos').textContent = R.casos.length + ' casos' + (R.hayMas ? ' (se muestran los 600 más recientes; filtre por fechas)' : '') + '. Toque un caso para ver el detalle y hacer el RCA.';
     var fila = function(g){ return '<tr><td>' + esc(NOM_MINA[g.k] || g.k) + '</td><td class="n">' + g.casos + '</td><td class="n">' + g.criticos + '</td><td class="n">' +
-      (g.casos ? (g.criticos / g.casos * 100).toFixed(1) : '0') + '%</td><td class="n"><b>' + num(g.minExcCrit) + '</b></td><td class="n">' + num(g.minExc) + '</td></tr>'; };
-    $('tbCat').innerHTML = R.porCategoria.map(fila).join('') || '<tr><td colspan="6" class="mut">Sin datos.</td></tr>';
-    $('tbMina').innerHTML = R.porMina.map(fila).join('') || '<tr><td colspan="6" class="mut">Sin datos.</td></tr>';
+      (g.casos ? (g.criticos / g.casos * 100).toFixed(1) : '0') + '%</td><td class="n"><b>' + num(g.minExcCrit) + '</b></td><td class="n crit">' + dec(g.minSobre) + '</td><td class="n">' + num(g.minExc) + '</td></tr>'; };
+    $('tbCat').innerHTML = R.porCategoria.map(fila).join('') || '<tr><td colspan="7" class="mut">Sin datos.</td></tr>';
+    $('tbMina').innerHTML = R.porMina.map(fila).join('') || '<tr><td colspan="7" class="mut">Sin datos.</td></tr>';
     $('hEq').innerHTML = hbars(R.porEquipo);
     $('hRaiz').innerHTML = hbars(R.porCausa) + '<p class="mut" style="font-size:12px">Solo cuenta los RCA que ya tienen causa raíz escrita.</p>';
   }
@@ -1040,7 +1060,7 @@ window.TB = (function(){
     var c = caso.caso, t = caso.tarea, r = caso.rca;
     $('detTit').textContent = c.equipo + ' · ' + c.categoria + ' · ' + c.fecha + ' ' + c.hora + ' · ' + c.turno + (c.crew ? ' · Grupo ' + c.crew : '');
     $('detEv').innerHTML = [['Código', c.cod], ['Mina', NOM_MINA[c.minaDr] || c.minaDr], ['Turno / grupo', c.turno + ' · ' + c.crew],
-      ['Tiempo real', dec(c.real) + ' min'], ['Objetivo', dec(c.obj) + ' min'], ['Exceso', dec(c.exceso) + ' min (' + dec(c.pct) + '%)'],
+      ['Tiempo real', dec(c.real) + ' min'], ['Objetivo', dec(c.obj) + ' min'], ['Exceso', dec(c.exceso) + ' min (' + dec(c.pct) + '%)'], ['Sobre el límite (50 %)', c.critico ? dec(c.sobre) + ' min' : ''],
       ['Crítico', c.critico ? 'SÍ' : 'No'], ['Comentario', c.comment]].filter(function(d){ return d[1]; })
       .map(function(d){ return '<dt>' + d[0] + '</dt><dd>' + esc(d[1]) + '</dd>'; }).join('');
     var ts = caso.tareas || (t ? [t] : []);
@@ -1109,7 +1129,7 @@ window.TB = (function(){
     var c = caso.caso, f = leerForm(), t = caso.tarea;
     var filas = [['FECHA', c.fecha], ['EQUIPO', c.equipo + ' (' + c.cod + ')'], ['MINA', NOM_MINA[c.minaDr] || c.minaDr], ['GRUPO', c.crew], ['TURNO', c.turno],
       ['CATEGORÍA', c.categoria], ['DESCRIPCIÓN', f.descripcion], ['TIEMPO REAL (min)', dec(c.real)], ['TIEMPO OBJETIVO (min)', dec(c.obj)],
-      ['EXCESO (min)', dec(c.exceso)], ['CRITICIDAD', dec(c.pct) + '%'], ['INICIO DE DOWN', c.hora], ['DESENERGIZACIÓN', f.desen], ['ENERGIZACIÓN', f.energ],
+      ['EXCESO (min)', dec(c.exceso)], ['SOBRE LÍMITE 50 % (min)', c.critico ? dec(c.sobre) : ''], ['CRITICIDAD', dec(c.pct) + '%'], ['INICIO DE DOWN', c.hora], ['DESENERGIZACIÓN', f.desen], ['ENERGIZACIÓN', f.energ],
       ['CAUSAS INMEDIATAS', f.causas], ['POR QUÉ #1', f.pq1], ['POR QUÉ #2', f.pq2], ['POR QUÉ #3', f.pq3], ['POR QUÉ #4', f.pq4], ['POR QUÉ #5', f.pq5],
       ['CAUSA RAÍZ', f.causaRaiz], ['ACCIÓN PREVENTIVA', f.accion], ['RESPONSABLE', f.responsable], ['WORK ORDER', f.wo], ['DEMORAS', f.demoras]];
     $('imp').innerHTML = '<h1>RCA EXPRESS</h1><table>' + filas.map(function(x){ return '<tr><th>' + x[0] + '</th><td style="white-space:pre-wrap">' + esc(x[1] || '') + '</td></tr>'; }).join('') + '</table>';
@@ -1121,14 +1141,14 @@ window.TB = (function(){
     if (!R || typeof XLSX === 'undefined'){ mostrar('err', 'Primero consulte (y verifique la señal).'); return; }
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.casos.map(function(c){ var x = c.rca || { pq: [] }; return { 'Fecha': c.fecha, 'Hora': c.hora, 'Hora fin (calculada)': horaFin(c), 'Turno': c.turno, 'Equipo': c.equipo, 'Código': c.cod,
-      'Categoría': c.categoria, 'Mina': c.minaDr, 'Grupo': c.crew, 'Real (min)': c.real, 'Objetivo (min)': c.obj, 'Exceso (min)': c.exceso, '% crítico': c.pct,
+      'Categoría': c.categoria, 'Mina': c.minaDr, 'Grupo': c.crew, 'Real (min)': c.real, 'Objetivo (min)': c.obj, 'Exceso (min)': c.exceso, 'Sobre límite 50% (min)': c.sobre, '% crítico': c.pct,
       'Crítico': c.critico ? 'SI' : 'NO', 'RCA Excel #': c.numRca, 'Estado RCA': c.estado, 'Tarea técnico': c.tarea, 'Enlace': c.enlace,
       'Desenergización': x.desen || '', 'Energización': x.ener || '', 'Descripción del evento': x.desc || '', 'Causas inmediatas': x.inm || '',
       'Por qué 1': x.pq[0] || '', 'Por qué 2': x.pq[1] || '', 'Por qué 3': x.pq[2] || '', 'Por qué 4': x.pq[3] || '', 'Por qué 5': x.pq[4] || '',
       'Causa raíz': x.raiz || '', 'Acción preventiva': x.accion || '', 'Responsable': x.resp || '', 'Work order': x.wo || '', 'Demoras': x.demoras || '', 'Motivo': x.motivo || '',
       'Comentario Drummond': c.comment }; })), 'Casos');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.porCategoria.map(function(g){ return { 'Categoría': g.k, 'Casos': g.casos, 'Críticos': g.criticos, 'Min excedidos críticos': g.minExcCrit, 'Min excedidos todos': g.minExc }; })), 'Pareto categoría');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.porMina.map(function(g){ return { 'Mina': g.k, 'Casos': g.casos, 'Críticos': g.criticos, 'Min excedidos críticos': g.minExcCrit, 'Min excedidos todos': g.minExc }; })), 'Pareto mina');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.porCategoria.map(function(g){ return { 'Categoría': g.k, 'Casos': g.casos, 'Críticos': g.criticos, 'Min excedidos críticos': g.minExcCrit, 'Min sobre límite 50%': g.minSobre, 'Min excedidos todos': g.minExc }; })), 'Pareto categoría');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.porMina.map(function(g){ return { 'Mina': g.k, 'Casos': g.casos, 'Críticos': g.criticos, 'Min excedidos críticos': g.minExcCrit, 'Min sobre límite 50%': g.minSobre, 'Min excedidos todos': g.minExc }; })), 'Pareto mina');
     XLSX.writeFile(wb, 'RCA_' + ($('fDesde').value || 'inicio') + '_a_' + ($('fHasta').value || 'hoy') + '.xlsx');
   };
 
