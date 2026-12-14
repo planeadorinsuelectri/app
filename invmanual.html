@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Inventario manual</title>
+<style>
+  :root{--fg:#111827;--mut:#6b7280;--bd:#e5e7eb;--card:#fff;--bg:#f3f4f6;--acc:#F28401;--acc2:#FDEBD3;--ok:#16a34a;--av:#b45309;--cr:#dc2626;--sel:#fff7ed}
+  @media (prefers-color-scheme: dark){:root{--fg:#f3f4f6;--mut:#9ca3af;--bd:#374151;--card:#1f2937;--bg:#111827;--sel:#3b2a17}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header.top{padding:10px 14px 4px;max-width:1100px;margin:0 auto}
+  header.top h1{margin:0;font-size:19px}
+  header.top .mut{font-size:13px}
+  main{max-width:1100px;margin:0 auto;padding:8px 12px 80px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+  h2{font-size:16px;margin:0 0 8px}
+  button,select,input,textarea{font:15px system-ui,sans-serif;color:var(--fg)}
+  button{font-weight:600;border-radius:10px;padding:9px 13px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.del{color:var(--cr);border-color:var(--cr)}
+  button.mini{padding:5px 9px;font-size:13px;border-radius:8px}
+  button:disabled{opacity:.5}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+  label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+  .mut{color:var(--mut);font-size:13px}
+  .msg{border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+  .msg.err{background:#fee2e2;color:#991b1b} .msg.ok{background:#dcfce7;color:#166534} .msg.inf{background:var(--acc2);color:#92400e}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:0 0 auto;padding:8px 12px;font-size:14px}
+  .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .fila2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .fila2 > *{flex:1 1 180px}
+  .bl{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--card)}
+  .bl:hover{border-color:var(--acc)}
+  .bl .t{font-weight:700}
+  .bl .s{font-size:13px;color:var(--mut);margin-top:2px}
+  .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .chip{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--bd);white-space:nowrap}
+  .chip.ac{border-color:var(--av);color:var(--av)}
+  .chip.rep{border-color:var(--cr);color:var(--cr)}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid var(--bd);padding:6px 6px;text-align:left;vertical-align:top}
+  th{font-size:12px;color:var(--mut);font-weight:700;white-space:nowrap;position:sticky;top:0;background:var(--card)}
+  td.n,th.n{text-align:right}
+  td.x{text-align:center;font-weight:700}
+  tr.sel td{background:var(--sel)}
+  tr.tot td{font-weight:700;border-top:2px solid var(--bd)}
+  .rep{color:var(--cr);font-weight:700}
+  .acc{white-space:nowrap}
+  .ov{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:flex-start;justify-content:center;padding:14px;z-index:50;overflow:auto}
+  .dlg{background:var(--card);border-radius:14px;max-width:560px;width:100%;padding:14px;margin-top:10px}
+  .dlg h3{margin:0 0 6px;font-size:16px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .g3{display:grid;grid-template-columns:2fr 1.3fr 1fr;gap:8px}
+  .chk{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+  .chk label{display:flex;gap:6px;align-items:center;color:var(--fg);font-size:14px;margin:0}
+  .chk input{width:auto}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .btns button{flex:1 1 auto}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+  .kpi{border:1px solid var(--bd);border-radius:12px;padding:10px}
+  .kpi b{display:block;font-size:22px}
+  .kpi span{font-size:12px;color:var(--mut)}
+  .hidden{display:none!important}
+  @media (max-width:560px){ .g3{grid-template-columns:1fr 1fr} }
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f2937">
+<link rel="apple-touch-icon" href="icono-192.png">
+</head>
+<body>
+<header class="top"><h1>Inventario manual</h1><div class="mut" id="quien">Cargando…</div></header>
+<main>
+  <div id="msg"></div>
+  <div class="tabs" id="tabs"></div>
+  <section id="vHoja">
+    <div class="card">
+      <div class="fila2">
+        <input id="filtro" placeholder="Filtrar: circuito, pala, subestación, lugar de acopio…">
+        <button type="button" id="btnNuevoB" class="hidden">+ Circuito o acopio</button>
+      </div>
+      <div class="mut" id="resHoja" style="margin-top:8px"></div>
+    </div>
+    <div id="lista"></div>
+  </section>
+  <section id="vBloque" class="hidden">
+    <div class="card">
+      <div class="fila2" style="align-items:flex-start">
+        <div style="flex:3 1 260px"><div class="mut" id="bqHoja"></div><h2 id="bqTit" style="margin:2px 0 0"></h2><div class="mut" id="bqSub"></div></div>
+        <div class="acc" style="flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mini" id="btnVolver">← Volver</button>
+          <button type="button" class="mini hidden" id="btnEditB">Editar encabezado</button>
+          <button type="button" class="mini pri hidden" id="btnNuevaF">+ Agregar fila</button>
+        </div>
+      </div>
+      <div class="chips" id="bqChips"></div>
+    </div>
+    <div class="card" style="padding:6px">
+      <div class="tw"><table id="tbFilas"></table></div>
+    </div>
+  </section>
+  <section id="vBuscar" class="hidden">
+    <div class="card">
+      <label for="qBuscar" style="margin-top:0">Número de cable, caja o torre</label>
+      <input id="qBuscar" placeholder="Ej: 784, 43A, TC033" autocomplete="off">
+      <p class="mut" style="margin:6px 0 0">Busca en todas las minas. Toque un resultado para abrir el circuito.</p>
+    </div>
+    <div id="resBuscar"></div>
+  </section>
+  <section id="vResumen" class="hidden">
+    <div class="card">
+      <div class="fila2"><div class="mut">Se calcula con lo que está en el inventario manual en este momento.</div>
+        <button type="button" class="pri" id="btnExcel" style="flex:0 0 auto">⬇ Descargar Excel</button></div>
+      <div id="bajar" style="margin-top:8px"></div>
+    </div>
+    <div id="resumen"></div>
+  </section>
+</main>
+<div class="ov hidden" id="ov"><div class="dlg" id="dlg"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="shim.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var A = window.appSesion, S = A && A.leer();
+  var TIPOS = ['#2', '2/0', '4/0', '2/0 25KV', '300 MCM', 'JUMPER'];
+  var TORRE_T = ['Tripode', 'Mastil', 'Enana'];
+  /* columnas de una fila (igual que en el servidor) */
+  var F = { ID: 0, BQ: 1, ORD: 2, TIPO: 3, CABLE: 4, CAJA: 5, T1: 6, T1T: 7, T1NC: 8, T2: 9, T2T: 10, T2NC: 11, FEED: 12, COLA: 13, TUBO: 14, BAJ: 15, C25: 16, OBS: 17, ORIG: 18, ACT: 19, ACTP: 20 };
+  var B = { ID: 0, HOJA: 1, ORD: 2, CLASE: 3, UB: 4, SUB: 5, SAL: 6, PALA: 7, NOTA: 8, ACT: 9, ACTP: 10 };
+  var D = null, vista = '', hoja = '', abierto = '', ocupado = false;
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function msg(tipo, t, seg){ $('msg').innerHTML = t ? '<div class="msg ' + tipo + '">' + t + '</div>' : ''; if (seg) setTimeout(function(){ if ($('msg').textContent === String(t).replace(/<[^>]+>/g, '')) msg('', ''); }, seg * 1000); }
+  function norm(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[\s\-_.]/g, ''); }
+  function hojaNom(id){ var h = (D.hojas || []).filter(function(x){ return x.id === id; })[0]; return h ? h.nombre : id; }
+  function bloque(id){ return D.bloques.filter(function(b){ return b[B.ID] === id; })[0]; }
+  function filasDe(id){ return D.filas.filter(function(f){ return f[F.BQ] === id; }).sort(function(a, b){ return a[F.ORD] - b[F.ORD]; }); }
+  function titB(b){
+    if (!b) return '';
+    if (b[B.CLASE] === 'ACOPIO') return b[B.UB] || 'Acopio sin nombre';
+    if (b[B.HOJA] === 'ED') return 'Circuito ' + (b[B.UB] || '?') + (b[B.PALA] ? ' · Pala ' + b[B.PALA] : '');
+    return [b[B.UB], b[B.SUB], b[B.SAL]].filter(Boolean).join(' · ') || 'Sin nombre';
+  }
+  function subB(b){
+    if (!b) return '';
+    if (b[B.CLASE] === 'ACOPIO') return 'Lugar de acopio';
+    if (b[B.HOJA] === 'ED') return b[B.SUB] || b[B.SAL] ? [b[B.SUB], b[B.SAL]].filter(Boolean).join(' · ') : '';
+    return b[B.PALA] ? (/25/.test(b[B.HOJA]) ? 'Equipo / destino: ' : 'Pala: ') + b[B.PALA] : '';
+  }
+  /* punto de conexión (subestación / VCB) en la columna de caja: no es una caja */
+  function esPunto(c){ return /SUB|VCB|TRF/i.test(c); }
+  function sinNum(c){ var n = norm(c); return !n || /^N+$/.test(n) || n === 'NN'; }
+  function noDisp(obs){ return /NO\s*DISPONIBLE|MAL\s*ESTADO|SOLDADURA|DA[ÑN]AD|FALTA/i.test(obs || ''); }
+  function conteo(filas){
+    var o = { tipos: {}, cables: 0, cajas: 0, torres: 0 };
+    filas.forEach(function(f){
+      if (f[F.TIPO]) o.tipos[f[F.TIPO]] = (o.tipos[f[F.TIPO]] || 0) + 1;
+      if (f[F.TIPO] || (f[F.CABLE] && !sinNum(f[F.CABLE]))) o.cables++;
+      if (f[F.CAJA] && !esPunto(f[F.CAJA])) o.cajas++;
+      if (f[F.T1]) o.torres++; if (f[F.T2]) o.torres++;
+    });
+    return o;
+  }
+  /* repetidos: mismo número de cable, caja o torre en dos lugares (sin contar NN) */
+  var REP = {};
+  function calcRep(){
+    REP = { CABLE: {}, CAJA: {}, TORRE: {} };
+    var ver = function(cl, v, f){ var n = norm(v); if (!n || sinNum(v) || (cl === 'CAJA' && esPunto(v))) return; (REP[cl][n] = REP[cl][n] || []).push(f); };
+    D.filas.forEach(function(f){ ver('CABLE', f[F.CABLE], f); ver('CAJA', f[F.CAJA], f); ver('TORRE', f[F.T1], f); ver('TORRE', f[F.T2], f); });
+  }
+  function esRep(cl, v){ var n = norm(v); return n && REP[cl] && REP[cl][n] && REP[cl][n].length > 1; }
+  /* ---------- carga ---------- */
+  function cargar(cb){
+    A.llamar('getInvManual', [S.usuario, S.pin], function(r){
+      if (!r || !r.ok){ msg('err', esc((r && r.error) || 'No se pudo cargar.')); return; }
+      D = r; calcRep();
+      $('quien').textContent = r.usuario + (r.edita ? '' : ' · solo consulta') + ' · ' + r.bloques.length + ' circuitos y acopios · ' + r.filas.length + ' filas';
+      ['btnNuevoB', 'btnEditB', 'btnNuevaF'].forEach(function(id){ $(id).classList.toggle('hidden', !r.edita); });
+      if (!hoja) hoja = (r.hojas[0] || {}).id;
+      pintarTabs();
+      if (cb) cb(); else ir(vista || 'hoja');
+    }, function(){ msg('err', 'No se pudo conectar. Revise la señal.'); });
+  }
+  function guardar(op, ok){
+    if (ocupado) return; ocupado = true;
+    document.querySelectorAll('#dlg button').forEach(function(b){ b.disabled = true; });
+    A.llamar('guardarInvManual', [S.usuario, S.pin, op], function(r){
+      ocupado = false;
+      document.querySelectorAll('#dlg button').forEach(function(b){ b.disabled = false; });
+      if (!r || !r.ok){
+        if (r && r.conflicto) cargar(function(){ ir(vista); });
+        alertaDlg(esc((r && r.error) || 'No se pudo guardar.')); return;
+      }
+      D = r; calcRep(); cerrar(); msg('ok', esc(r.msg || 'Guardado.'), 4);
+      if (ok) ok(r); else ir(vista);
+    }, function(){ ocupado = false; document.querySelectorAll('#dlg button').forEach(function(b){ b.disabled = false; }); alertaDlg('No se pudo conectar. No se guardó; intente de nuevo.'); });
+  }
+  function alertaDlg(t){ var e = $('dlgErr'); if (e) e.innerHTML = '<div class="msg err" style="margin:10px 0 0">' + t + '</div>'; else msg('err', t); }
+  /* ---------- vistas ---------- */
+  function pintarTabs(){
+    $('tabs').innerHTML = D.hojas.map(function(h){ return '<button type="button" data-h="' + esc(h.id) + '"' + (vista !== 'buscar' && vista !== 'resumen' && h.id === hoja ? ' class="on"' : '') + '>' + esc(h.nombre) + '</button>'; }).join('') +
+      '<button type="button" data-v="buscar"' + (vista === 'buscar' ? ' class="on"' : '') + '>🔎 Buscar</button>' +
+      '<button type="button" data-v="resumen"' + (vista === 'resumen' ? ' class="on"' : '') + '>📋 Resumen y Excel</button>';
+    $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick = function(){
+      if (b.dataset.h){ hoja = b.dataset.h; abierto = ''; ir('hoja'); } else ir(b.dataset.v);
+    }; });
+  }
+  function ir(v){
+    vista = v;
+    ['vHoja', 'vBloque', 'vBuscar', 'vResumen'].forEach(function(id){ $(id).classList.add('hidden'); });
+    if (v === 'bloque' && bloque(abierto)){ $('vBloque').classList.remove('hidden'); pintarBloque(); }
+    else if (v === 'buscar'){ $('vBuscar').classList.remove('hidden'); buscar(); }
+    else if (v === 'resumen'){ $('vResumen').classList.remove('hidden'); pintarResumen(); }
+    else { vista = 'hoja'; $('vHoja').classList.remove('hidden'); pintarHoja(); }
+    pintarTabs();
+  }
+  function chipsDe(fs, b){
+    var c = conteo(fs), h = TIPOS.filter(function(t){ return c.tipos[t]; }).map(function(t){ return '<span class="chip">' + esc(t) + ': ' + c.tipos[t] + '</span>'; });
+    if (c.cajas) h.push('<span class="chip">Cajas: ' + c.cajas + '</span>');
+    if (c.torres) h.push('<span class="chip">Torres: ' + c.torres + '</span>');
+    var nr = 0; fs.forEach(function(f){ if (esRep('CABLE', f[F.CABLE]) || esRep('CAJA', f[F.CAJA]) || esRep('TORRE', f[F.T1]) || esRep('TORRE', f[F.T2])) nr++; });
+    if (nr) h.push('<span class="chip rep">' + nr + ' con número repetido</span>');
+    if (b && b[B.CLASE] === 'ACOPIO') h.unshift('<span class="chip ac">Acopio</span>');
+    if (!fs.length) h.push('<span class="chip">Sin filas</span>');
+    return h.join('');
+  }
+  function pintarHoja(){
+    var q = norm($('filtro').value);
+    var bs = D.bloques.filter(function(b){ return b[B.HOJA] === hoja; }).sort(function(a, b){ return (a[B.CLASE] === b[B.CLASE] ? 0 : a[B.CLASE] === 'ACOPIO' ? 1 : -1) || a[B.ORD] - b[B.ORD]; });
+    var todos = bs;
+    if (q) bs = bs.filter(function(b){ return norm([b[B.UB], b[B.SUB], b[B.SAL], b[B.PALA], b[B.NOTA]].join(' ')).indexOf(q) >= 0; });
+    var nc = todos.filter(function(b){ return b[B.CLASE] !== 'ACOPIO'; }).length, na = todos.length - nc;
+    var fs = D.filas.filter(function(f){ var b = bloque(f[F.BQ]); return b && b[B.HOJA] === hoja; }), c = conteo(fs);
+    $('resHoja').innerHTML = esc(hojaNom(hoja)) + ': ' + nc + ' circuitos, ' + na + ' lugares de acopio · ' + c.cables + ' cables · ' + c.cajas + ' cajas · ' + c.torres + ' torres';
+    $('lista').innerHTML = bs.map(function(b){
+      var f = filasDe(b[B.ID]);
+      return '<div class="bl" data-b="' + esc(b[B.ID]) + '"><div class="t">' + esc(titB(b)) + '</div>' + (subB(b) ? '<div class="s">' + esc(subB(b)) + '</div>' : '') +
+        (b[B.NOTA] ? '<div class="s">' + esc(b[B.NOTA]) + '</div>' : '') + '<div class="chips">' + chipsDe(f, b) + '</div></div>';
+    }).join('') || '<div class="card mut">No hay circuitos ' + (q ? 'con ese filtro.' : 'en esta hoja.') + '</div>';
+    $('lista').querySelectorAll('.bl').forEach(function(d){ d.onclick = function(){ abierto = d.dataset.b; ir('bloque'); window.scrollTo(0, 0); }; });
+  }
+  function celRep(cl, v){ return v ? (esRep(cl, v) ? '<span class="rep" title="Número repetido en el inventario">' + esc(v) + ' ⚠</span>' : esc(v)) : ''; }
+  function torreTxt(n, t, nc){ return n ? celRep('TORRE', n) + (t ? ' <span class="mut">' + esc(t) + '</span>' : '') + (nc ? ' <span class="mut">NC ' + esc(nc) + '</span>' : '') : ''; }
+  function detTxt(f){ return [f[F.FEED] ? 'Feeder ' + f[F.FEED] : '', f[F.COLA] && 'Cola', f[F.TUBO] && 'Tubo', f[F.BAJ] && 'Bajante', f[F.C25] && 'Caja 25'].filter(Boolean).join(', '); }
+  function pintarBloque(){
+    var b = bloque(abierto), fs = filasDe(abierto), ed = D.edita, aco = b[B.CLASE] === 'ACOPIO';
+    $('bqHoja').textContent = hojaNom(b[B.HOJA]) + (aco ? ' · Lugar de acopio' : ' · Circuito');
+    $('bqTit').textContent = titB(b);
+    $('bqSub').innerHTML = [esc(subB(b)), b[B.NOTA] ? esc(b[B.NOTA]) : '', '<span>Actualizado ' + esc(b[B.ACT]) + ' · ' + esc(b[B.ACTP]) + '</span>'].filter(Boolean).join('<br>');
+    $('bqChips').innerHTML = chipsDe(fs, b);
+    var h = '<thead><tr><th>#</th><th>Tipo</th><th>Cable</th><th>' + (aco ? 'Caja' : 'Caja') + '</th>' + (aco ? '' : '<th>Torre #1</th><th>Torre #2</th><th>Detalles</th>') + '<th>Observaciones</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
+    h += fs.map(function(f, i){
+      var estado = aco && (f[F.CAJA] || f[F.CABLE]) ? (noDisp(f[F.OBS]) ? ' <span class="chip rep">No disponible</span>' : '') : '';
+      return '<tr data-f="' + esc(f[F.ID]) + '"><td class="mut">' + (i + 1) + '</td><td><b>' + esc(f[F.TIPO]) + '</b></td><td>' + celRep('CABLE', f[F.CABLE]) + '</td><td>' +
+        (esPunto(f[F.CAJA]) ? '<span class="mut" title="Punto de conexión">' + esc(f[F.CAJA]) + '</span>' : celRep('CAJA', f[F.CAJA])) + '</td>' +
+        (aco ? '' : '<td>' + torreTxt(f[F.T1], f[F.T1T], f[F.T1NC]) + '</td><td>' + torreTxt(f[F.T2], f[F.T2T], f[F.T2NC]) + '</td><td>' + esc(detTxt(f)) + '</td>') +
+        '<td>' + esc(f[F.OBS]) + estado + '</td>' +
+        (ed ? '<td class="acc"><button type="button" class="mini" data-a="ed">✏️</button> <button type="button" class="mini" data-a="up"' + (i ? '' : ' disabled') + '>↑</button> <button type="button" class="mini" data-a="dn"' + (i < fs.length - 1 ? '' : ' disabled') + '>↓</button> <button type="button" class="mini" data-a="ins" title="Insertar fila debajo">＋</button></td>' : '') + '</tr>';
+    }).join('');
+    var c = conteo(fs);
+    h += '<tr class="tot"><td></td><td colspan="' + (aco ? 3 : 6) + '">Conteo: ' + (TIPOS.filter(function(t){ return c.tipos[t]; }).map(function(t){ return t + ' = ' + c.tipos[t]; }).join(' · ') || 'sin cables') +
+      (c.cajas ? ' · cajas = ' + c.cajas : '') + (c.torres ? ' · torres = ' + c.torres : '') + '</td><td colspan="' + (ed ? 2 : 1) + '"></td></tr></tbody>';
+    if (!fs.length) h = '<tbody><tr><td class="mut" style="padding:14px">Este ' + (aco ? 'lugar de acopio' : 'circuito') + ' no tiene filas.' + (ed ? ' Toque "+ Agregar fila".' : '') + '</td></tr></tbody>';
+    $('tbFilas').innerHTML = h;
+    $('tbFilas').querySelectorAll('tr[data-f] button').forEach(function(bt){ bt.onclick = function(ev){
+      ev.stopPropagation();
+      var id = bt.closest('tr').dataset.f, a = bt.dataset.a;
+      if (a === 'ed') editarFila(id);
+      else if (a === 'ins') editarFila('', id);
+      else {
+        var ids = fs.map(function(f){ return f[F.ID]; }), k = ids.indexOf(id), j = a === 'up' ? k - 1 : k + 1;
+        if (j < 0 || j >= ids.length) return;
+        ids[k] = ids[j]; ids[j] = id;
+        guardar({ accion: 'ORDEN', idBloque: abierto, ids: ids });
+      }
+    }; });
+    if (ed) $('tbFilas').querySelectorAll('tr[data-f]').forEach(function(tr){ tr.style.cursor = 'pointer'; tr.onclick = function(){ editarFila(tr.dataset.f); }; });
+  }
+  /* ---------- diálogos ---------- */
+  function abrir(html){ $('dlg').innerHTML = html + '<div id="dlgErr"></div>'; $('ov').classList.remove('hidden'); }
+  function cerrar(){ $('ov').classList.add('hidden'); $('dlg').innerHTML = ''; }
+  $('ov').onclick = function(e){ if (e.target === $('ov') && !ocupado) cerrar(); };
+  function opts(lista, v, vacio){ return (vacio != null ? '<option value="">' + esc(vacio) + '</option>' : '') + lista.map(function(x){ var val = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join(''); }
+  function editarFila(id, despues){
+    var f = id ? D.filas.filter(function(x){ return x[F.ID] === id; })[0] : null, b = bloque(abierto), aco = b[B.CLASE] === 'ACOPIO';
+    var g = function(k){ return f ? f[k] : ''; };
+    var destinos = D.bloques.filter(function(x){ return x[B.HOJA] === b[B.HOJA] || x[B.CLASE] === 'ACOPIO'; }).sort(function(x, y){ return (x[B.HOJA] === b[B.HOJA] ? 0 : 1) - (y[B.HOJA] === b[B.HOJA] ? 0 : 1) || (x[B.CLASE] === y[B.CLASE] ? 0 : x[B.CLASE] === 'ACOPIO' ? 1 : -1) || x[B.ORD] - y[B.ORD]; })
+      .map(function(x){ return [x[B.ID], (x[B.HOJA] !== b[B.HOJA] ? hojaNom(x[B.HOJA]) + ' · ' : '') + (x[B.CLASE] === 'ACOPIO' ? 'Acopio: ' : '') + titB(x)]; });
+    var torre = function(n, k, kt, knc){ return '<div class="g3"><div><label>Torre #' + n + '</label><input id="e' + k + '" value="' + esc(g(k)) + '" placeholder="Número"></div><div><label>Tipo</label><select id="e' + kt + '">' + opts(TORRE_T, g(kt), '—') + '</select></div><div><label>NC</label><input id="e' + knc + '" value="' + esc(g(knc)) + '"></div></div>'; };
+    var feeds = String(g(F.FEED) || '');
+    abrir('<h3>' + (f ? 'Editar fila' : despues ? 'Insertar fila debajo' : 'Agregar fila') + '</h3><div class="mut">' + esc(titB(b)) + '</div>' +
+      '<div class="g2"><div><label>Tipo de cable</label><select id="eTipo">' + opts(TIPOS, g(F.TIPO), '— (sin cable)') + '</select></div><div><label>Número de cable</label><input id="eCable" value="' + esc(g(F.CABLE)) + '" placeholder="Ej: 784 o NN"></div></div>' +
+      '<label>Número de caja' + (aco ? '' : ' (o punto de conexión: subestación / VCB)') + '</label><input id="eCaja" value="' + esc(g(F.CAJA)) + '" placeholder="Ej: 43A">' +
+      (aco ? '' : torre(1, F.T1, F.T1T, F.T1NC) + torre(2, F.T2, F.T2T, F.T2NC) +
+        '<label>Detalles</label><div class="chk">' + ['1', '2', '3'].map(function(n){ return '<label><input type="checkbox" class="eFeed" value="' + n + '"' + (feeds.split(',').indexOf(n) >= 0 ? ' checked' : '') + '> Feeder ' + n + '</label>'; }).join('') +
+        [['eCola', F.COLA, 'Cola'], ['eTubo', F.TUBO, 'Tubo'], ['eBaj', F.BAJ, 'Bajante'], ['eC25', F.C25, 'Caja 25']].map(function(x){ return '<label><input type="checkbox" id="' + x[0] + '"' + (g(x[1]) ? ' checked' : '') + '> ' + x[2] + '</label>'; }).join('') + '</div>') +
+      '<label>Observaciones' + (aco ? ' (escriba DISPONIBLE o NO DISPONIBLE y por qué)' : '') + '</label><textarea id="eObs" rows="2">' + esc(g(F.OBS)) + '</textarea>' +
+      (f ? '<label>Circuito o acopio donde está</label><select id="eBq">' + opts(destinos, abierto) + '</select><div class="mut">Para pasarla a otro circuito o a un acopio, cámbielo aquí.</div>' +
+        '<div class="mut" style="margin-top:6px">Última modificación: ' + esc(f[F.ACT]) + ' · ' + esc(f[F.ACTP]) + (f[F.ORIG] ? ' · origen: ' + esc(f[F.ORIG]) : '') + '</div>' : '') +
+      '<div class="btns"><button type="button" class="pri" id="eOk">Guardar</button><button type="button" id="eNo">Cancelar</button>' + (f ? '<button type="button" class="del" id="eDel">Borrar fila</button>' : '') + '</div>');
+    $('eNo').onclick = cerrar;
+    $('eOk').onclick = function(){
+      var x = { id: id || '', idBloque: f ? $('eBq').value : abierto, tipo: $('eTipo').value, cable: $('eCable').value.trim().toUpperCase(), caja: $('eCaja').value.trim().toUpperCase(), obs: $('eObs').value.trim() };
+      if (!aco){
+        x.t1 = $('e' + F.T1).value.trim().toUpperCase(); x.t1Tipo = $('e' + F.T1T).value; x.t1Nc = $('e' + F.T1NC).value.trim();
+        x.t2 = $('e' + F.T2).value.trim().toUpperCase(); x.t2Tipo = $('e' + F.T2T).value; x.t2Nc = $('e' + F.T2NC).value.trim();
+        x.feeder = Array.prototype.filter.call(document.querySelectorAll('.eFeed'), function(c){ return c.checked; }).map(function(c){ return c.value; }).join(',');
+        x.cola = $('eCola').checked ? 'X' : ''; x.tubo = $('eTubo').checked ? 'X' : ''; x.bajante = $('eBaj').checked ? 'X' : ''; x.caja25 = $('eC25').checked ? 'X' : '';
+      }
+      if (!x.tipo && !x.cable && !x.caja && !x.t1 && !x.t2 && !x.obs && !x.feeder && !x.cola && !x.tubo && !x.bajante && !x.caja25){ alertaDlg('La fila está vacía. Escriba algo o cancele.'); return; }
+      if (despues) x.despues = despues;
+      guardar({ accion: 'FILA', fila: x, ver: f ? f[F.ACT] : '' }, function(){ if (x.idBloque !== abierto) msg('ok', 'Fila movida a ' + esc(titB(bloque(x.idBloque))) + '.', 5); ir('bloque'); });
+    };
+    if (f) $('eDel').onclick = function(){
+      $('eDel').outerHTML = '<button type="button" class="del" id="eDel2">Sí, borrar esta fila</button>';
+      $('eDel2').onclick = function(){ guardar({ accion: 'BORRAR_FILA', id: id }, function(){ ir('bloque'); }); };
+    };
+  }
+  function editarBloque(id){
+    var b = id ? bloque(id) : null, h = b ? b[B.HOJA] : hoja, ed = h === 'ED';
+    var g = function(k){ return b ? b[k] : ''; };
+    var clase = b ? b[B.CLASE] : 'CIRCUITO';
+    abrir('<h3>' + (b ? 'Editar encabezado' : 'Nuevo circuito o lugar de acopio') + '</h3><div class="mut">' + esc(hojaNom(h)) + '</div>' +
+      '<label>Clase</label><select id="bClase">' + opts([['CIRCUITO', 'Circuito'], ['ACOPIO', 'Lugar de acopio']], clase) + '</select>' +
+      '<div id="bCampos"></div><label>Nota</label><input id="bNota" value="' + esc(g(B.NOTA)) + '">' +
+      '<div class="btns"><button type="button" class="pri" id="bOk">Guardar</button><button type="button" id="bNo">Cancelar</button>' + (b ? '<button type="button" class="del" id="bDel">Borrar</button>' : '') + '</div>');
+    var pintarC = function(){
+      var aco = $('bClase').value === 'ACOPIO', v = function(id2, k){ var el = $(id2); return el ? el.value : g(k); };
+      var c = aco ? [['bUb', B.UB, 'Lugar de acopio', 'Ej: PATIO CABLE PIT 5']] :
+        ed ? [['bUb', B.UB, 'Circuito', 'Ej: R'], ['bPala', B.PALA, 'Pala', 'Ej: 47'], ['bSub', B.SUB, 'Subestación (opcional)', ''], ['bSal', B.SAL, 'Salida (opcional)', '']] :
+        /25/.test(h) ? [['bUb', B.UB, 'Subestación', 'Ej: SUBESTACION # 2'], ['bSub', B.SUB, 'VCB', 'Ej: 25VCB-32'], ['bSal', B.SAL, 'Salida', 'Ej: F1'], ['bPala', B.PALA, 'Equipo / destino', '']] :
+        [['bUb', B.UB, 'Ubicación', 'Ej: BRASIL SUR'], ['bSub', B.SUB, 'Subestación', 'Ej: 25SUB8-12'], ['bSal', B.SAL, 'Salida', 'Ej: F1'], ['bPala', B.PALA, 'Pala', 'Ej: A/C46']];
+      $('bCampos').innerHTML = c.map(function(x){ return '<label>' + x[2] + '</label><input id="' + x[0] + '" value="' + esc(v(x[0], x[1])) + '" placeholder="' + esc(x[3]) + '">'; }).join('');
+    };
+    pintarC(); $('bClase').onchange = pintarC;
+    $('bNo').onclick = cerrar;
+    $('bOk').onclick = function(){
+      var val = function(id2){ var el = $(id2); return el ? el.value.trim().toUpperCase() : ''; };
+      var x = { id: id || '', hoja: h, clase: $('bClase').value, ubicacion: val('bUb'), subestacion: val('bSub'), salida: val('bSal'), pala: val('bPala'), nota: $('bNota').value.trim() };
+      guardar({ accion: 'BLOQUE', bloque: x }, function(r){ if (r.nuevoBloque){ abierto = r.nuevoBloque; } ir(abierto ? 'bloque' : 'hoja'); });
+    };
+    if (b) $('bDel').onclick = function(){
+      if (filasDe(id).length){ alertaDlg('Primero borre o mueva las ' + filasDe(id).length + ' filas de este ' + (clase === 'ACOPIO' ? 'acopio' : 'circuito') + '.'); return; }
+      $('bDel').outerHTML = '<button type="button" class="del" id="bDel2">Sí, borrar</button>';
+      $('bDel2').onclick = function(){ guardar({ accion: 'BORRAR_BLOQUE', id: id }, function(){ abierto = ''; ir('hoja'); }); };
+    };
+  }
+  $('btnNuevoB').onclick = function(){ abierto = ''; editarBloque(''); };
+  $('btnEditB').onclick = function(){ editarBloque(abierto); };
+  $('btnNuevaF').onclick = function(){ editarFila(''); };
+  $('btnVolver').onclick = function(){ abierto = ''; ir('hoja'); };
+  $('filtro').oninput = pintarHoja;
+  /* ---------- buscar ---------- */
+  function buscar(){
+    var q = norm($('qBuscar').value);
+    if (q.length < 2){ $('resBuscar').innerHTML = ''; return; }
+    var res = [];
+    D.filas.forEach(function(f){
+      var hit = [['Cable', f[F.CABLE]], ['Caja', f[F.CAJA]], ['Torre', f[F.T1]], ['Torre', f[F.T2]]].filter(function(x){ return x[1] && norm(x[1]).indexOf(q) >= 0; });
+      if (hit.length) res.push({ f: f, hit: hit });
+    });
+    $('resBuscar').innerHTML = res.length ? '<div class="card" style="padding:6px"><div class="tw"><table><thead><tr><th>Encontrado</th><th>Hoja</th><th>Circuito / acopio</th><th>Fila</th></tr></thead><tbody>' +
+      res.slice(0, 200).map(function(x){
+        var b = bloque(x.f[F.BQ]), n = filasDe(x.f[F.BQ]).indexOf(x.f) + 1;
+        return '<tr data-b="' + esc(x.f[F.BQ]) + '" data-f="' + esc(x.f[F.ID]) + '" style="cursor:pointer"><td>' + x.hit.map(function(h){ return h[0] + ' <b>' + esc(h[1]) + '</b>'; }).join(', ') + '</td><td>' + esc(b ? hojaNom(b[B.HOJA]) : '') +
+          '</td><td>' + esc(b ? (b[B.CLASE] === 'ACOPIO' ? 'Acopio: ' : '') + titB(b) : '') + '</td><td class="n">' + n + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>' + (res.length > 200 ? '<p class="mut">Se muestran 200 de ' + res.length + '.</p>' : '') : '<div class="card mut">No está en el inventario manual.</div>';
+    $('resBuscar').querySelectorAll('tr[data-b]').forEach(function(tr){ tr.onclick = function(){ var b = bloque(tr.dataset.b); abierto = tr.dataset.b; hoja = b[B.HOJA]; ir('bloque'); var sel = $('tbFilas').querySelector('tr[data-f="' + tr.dataset.f + '"]'); if (sel){ sel.classList.add('sel'); sel.scrollIntoView({ block: 'center' }); } }; });
+  }
+  $('qBuscar').oninput = buscar;
+  /* ---------- resumen ---------- */
+  function listas(){
+    var cajas = [], torres = [], cables = [];
+    D.bloques.forEach(function(b){
+      var aco = b[B.CLASE] === 'ACOPIO';
+      filasDe(b[B.ID]).forEach(function(f, i){
+        var est = aco ? (noDisp(f[F.OBS]) ? 'No disponible (acopio)' : 'Disponible (acopio)') : 'Instalado';
+        if (f[F.TIPO] || (f[F.CABLE] && !sinNum(f[F.CABLE]))) cables.push([hojaNom(b[B.HOJA]), (aco ? 'Acopio: ' : '') + titB(b), b[B.PALA] && !aco ? b[B.PALA] : '', f[F.CABLE], f[F.TIPO], est, esRep('CABLE', f[F.CABLE]) ? 'SÍ' : '', f[F.OBS], i + 1]);
+        if (f[F.CAJA] && !esPunto(f[F.CAJA])) cajas.push([hojaNom(b[B.HOJA]), (aco ? 'Acopio: ' : '') + titB(b), b[B.PALA] && !aco ? b[B.PALA] : '', f[F.CAJA], est.replace('Instalado', 'Instalada').replace('Disponible', 'Disponible'), esRep('CAJA', f[F.CAJA]) ? 'SÍ' : '', f[F.OBS], i + 1]);
+        [[f[F.T1], f[F.T1T], '#1'], [f[F.T2], f[F.T2T], '#2']].forEach(function(t){ if (t[0]) torres.push([hojaNom(b[B.HOJA]), titB(b), b[B.PALA] && !aco ? b[B.PALA] : '', t[0], t[1], t[2], f[F.CAJA] && !esPunto(f[F.CAJA]) ? f[F.CAJA] : '', esRep('TORRE', t[0]) ? 'SÍ' : '', i + 1]); });
+      });
+    });
+    return { cajas: cajas, torres: torres, cables: cables };
+  }
+  function pintarResumen(){
+    var L = listas(), h = '';
+    var tot = function(arr, k, v){ return arr.filter(function(x){ return x[k] === v; }).length; };
+    h += '<div class="kpis">' + [['Cables', L.cables.length, tot(L.cables, 5, 'Instalado') + ' instalados'], ['Cajas', L.cajas.length, tot(L.cajas, 4, 'Instalada') + ' instaladas'],
+      ['Cajas en acopio disponibles', tot(L.cajas, 4, 'Disponible (acopio)'), tot(L.cajas, 4, 'No disponible (acopio)') + ' no disponibles'], ['Torres', L.torres.length, 'en circuitos'],
+      ['Números repetidos', L.cables.filter(function(x){ return x[6]; }).length + L.cajas.filter(function(x){ return x[5]; }).length + L.torres.filter(function(x){ return x[7]; }).length, 'cables, cajas y torres']]
+      .map(function(k){ return '<div class="kpi"><span>' + k[0] + '</span><b>' + k[1] + '</b><span>' + k[2] + '</span></div>'; }).join('') + '</div>';
+    /* consolidado por hoja y tipo (instalado / acopio) */
+    h += '<div class="card" style="padding:6px"><h2 style="margin:6px">Cables por tipo</h2><div class="tw"><table><thead><tr><th>Hoja</th><th>Dónde</th>' + TIPOS.map(function(t){ return '<th class="n">' + t + '</th>'; }).join('') + '<th class="n">Total</th><th class="n">Cajas</th><th class="n">Torres</th></tr></thead><tbody>';
+    D.hojas.forEach(function(hj){
+      [['CIRCUITO', 'En circuitos'], ['ACOPIO', 'En acopio']].forEach(function(cl){
+        var fs = D.filas.filter(function(f){ var b = bloque(f[F.BQ]); return b && b[B.HOJA] === hj.id && (b[B.CLASE] === 'ACOPIO') === (cl[0] === 'ACOPIO'); }), c = conteo(fs);
+        var t = TIPOS.reduce(function(s, x){ return s + (c.tipos[x] || 0); }, 0);
+        if (!fs.length) return;
+        h += '<tr><td>' + esc(hj.nombre) + '</td><td>' + cl[1] + '</td>' + TIPOS.map(function(x){ return '<td class="n">' + (c.tipos[x] || '') + '</td>'; }).join('') + '<td class="n"><b>' + t + '</b></td><td class="n">' + c.cajas + '</td><td class="n">' + c.torres + '</td></tr>';
+      });
+    });
+    h += '</tbody></table></div></div>';
+    /* repetidos */
+    var reps = [];
+    ['CABLE', 'CAJA', 'TORRE'].forEach(function(cl){ Object.keys(REP[cl]).forEach(function(n){ var l = REP[cl][n]; if (l.length > 1) reps.push([cl, n, l]); }); });
+    h += '<div class="card" style="padding:6px"><h2 style="margin:6px">Números repetidos (' + reps.length + ')</h2>' + (reps.length ? '<div class="tw"><table><thead><tr><th>Qué</th><th>Número</th><th>Dónde aparece</th></tr></thead><tbody>' +
+      reps.map(function(r){ return '<tr><td>' + r[0].charAt(0) + r[0].slice(1).toLowerCase() + '</td><td><b>' + esc(r[1]) + '</b></td><td>' + r[2].map(function(f){ var b = bloque(f[F.BQ]); return esc(hojaNom(b[B.HOJA]) + ' · ' + (b[B.CLASE] === 'ACOPIO' ? 'Acopio: ' : '') + titB(b)); }).join('<br>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<p class="mut" style="margin:6px">No hay números repetidos.</p>') + '</div>';
+    $('resumen').innerHTML = h;
+  }
+  /* ---------- Excel con el mismo formato de bloques ---------- */
+  var COLS = ['UBICACIÓN', 'SUBESTACIÓN', 'SALIDA', 'PALA / EQUIPO', 'CANTIDAD'].concat(TIPOS.map(function(t){ return t.replace('25KV', '25 kV'); }))
+    .concat(['NÚMERO DE CABLE', 'NÚMERO DE CAJA', 'TORRE #1', 'TRÍPODE', 'MÁSTIL', 'ENANA', 'NC', 'TORRE #2', 'TRÍPODE', 'MÁSTIL', 'ENANA', 'NC', 'FEEDER', 'COLA', 'TUBO', 'BAJANTE', 'CAJA 25', 'OBSERVACIONES']);
+  function hojaExcel(hid){
+    var aoa = [[ 'INVENTARIO DE CABLES ' + hojaNom(hid).toUpperCase() + ' – generado ' + D.generado ]], merges = [], X = function(c){ return c ? 'x' : ''; };
+    var bs = D.bloques.filter(function(b){ return b[B.HOJA] === hid; }).sort(function(a, b){ return (a[B.CLASE] === b[B.CLASE] ? 0 : a[B.CLASE] === 'ACOPIO' ? 1 : -1) || a[B.ORD] - b[B.ORD]; });
+    bs.forEach(function(b){
+      var aco = b[B.CLASE] === 'ACOPIO', fs = filasDe(b[B.ID]);
+      aoa.push([]);
+      var r0 = aoa.length;
+      aoa.push(['UBICACIÓN', 'SUBESTACIÓN', 'SALIDA', 'PALA / EQUIPO', 'CANTIDAD', 'TIPO DE CABLE', '', '', '', '', '', 'NÚMERO DE CABLE', 'NÚMERO DE CAJA', 'TORRES', '', '', '', '', '', '', '', '', '', 'DETALLES', '', '', '', '', 'OBSERVACIONES']);
+      if (aco) aoa[r0][0] = 'LUGAR DE ACOPIO';
+      aoa.push(['', '', '', '', ''].concat(COLS.slice(5)));
+      merges.push({ s: { r: r0, c: 5 }, e: { r: r0, c: 10 } }, { s: { r: r0, c: 13 }, e: { r: r0, c: 22 } }, { s: { r: r0, c: 23 }, e: { r: r0, c: 27 } });
+      var c = conteo(fs);
+      fs.forEach(function(f, i){
+        var loc = i === 0 ? [b[B.UB], b[B.SUB], b[B.SAL], b[B.PALA], fs.filter(function(x){ return x[F.TIPO] || (x[F.CABLE] && !sinNum(x[F.CABLE])); }).length] : ['', '', '', '', ''];
+        aoa.push(loc.concat(TIPOS.map(function(t){ return X(f[F.TIPO] === t); })).concat([f[F.CABLE], f[F.CAJA], f[F.T1], X(f[F.T1T] === 'Tripode'), X(f[F.T1T] === 'Mastil'), X(f[F.T1T] === 'Enana'), f[F.T1NC],
+          f[F.T2], X(f[F.T2T] === 'Tripode'), X(f[F.T2T] === 'Mastil'), X(f[F.T2T] === 'Enana'), f[F.T2NC], f[F.FEED], X(f[F.COLA]), X(f[F.TUBO]), X(f[F.BAJ]), X(f[F.C25]), f[F.OBS]]));
+      });
+      if (!fs.length) aoa.push([b[B.UB], b[B.SUB], b[B.SAL], b[B.PALA], 0]);
+      aoa.push(['', '', 'CONTEO DE CABLES POR TIPO', '', ''].concat(TIPOS.map(function(t){ return c.tipos[t] || 0; })).concat(['', '', fs.filter(function(f){ return f[F.T1]; }).length, '', '', '', '', fs.filter(function(f){ return f[F.T2]; }).length]));
+      if (b[B.NOTA]) aoa.push(['Nota: ' + b[B.NOTA]]);
+    });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = merges;
+    ws['!cols'] = [18, 14, 10, 14, 9, 6, 6, 6, 8, 8, 8, 12, 12, 10, 6, 6, 6, 5, 10, 6, 6, 6, 5, 8, 6, 6, 8, 8, 40].map(function(w){ return { wch: w }; });
+    return ws;
+  }
+  $('btnExcel').onclick = function(){
+    if (!window.XLSX){ msg('err', 'No cargó la librería de Excel. Revise la conexión a internet.'); return; }
+    var wb = XLSX.utils.book_new(), L = listas();
+    D.hojas.forEach(function(h){ XLSX.utils.book_append_sheet(wb, hojaExcel(h.id), h.nombre.slice(0, 31)); });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['HOJA', 'CIRCUITO / ACOPIO', 'PALA', 'NÚMERO DE CAJA', 'ESTADO', 'REPETIDA', 'OBSERVACIONES', 'FILA']].concat(L.cajas)), 'Inventario de Cajas');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['HOJA', 'CIRCUITO', 'PALA', 'NÚMERO DE TORRE', 'TIPO', 'POSICIÓN', 'CAJA ASOCIADA', 'REPETIDA', 'FILA']].concat(L.torres)), 'Inventario de Torres');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['HOJA', 'CIRCUITO / ACOPIO', 'PALA', 'NÚMERO DE CABLE', 'TIPO', 'ESTADO', 'REPETIDO', 'OBSERVACIONES', 'FILA']].concat(L.cables)), 'Inventario de Cables');
+    var nom = 'Inventario_manual_' + String(D.generado || '').slice(0, 10) + '.xlsx';
+    var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    var file = new File([buf], nom, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), url = URL.createObjectURL(file);
+    var comp = navigator.canShare && navigator.canShare({ files: [file] });
+    $('bajar').innerHTML = '<a id="lnkX" href="' + url + '" download="' + esc(nom) + '" style="display:inline-block;padding:9px 13px;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none">⬇ ' + esc(nom) + '</a>' +
+      (comp ? ' <button type="button" id="btnShX">Compartir / guardar en…</button>' : '') + '<p class="mut">Toque el enlace para bajarlo. Queda en Descargas.</p>';
+    if (comp) $('btnShX').onclick = function(){ navigator.share({ files: [file], title: nom }).catch(function(){}); };
+    try { $('lnkX').click(); } catch (e) {}
+  };
+  if (!S){ msg('err', 'Ingrese primero desde el inicio de la app.'); return; }
+  cargar();
+})();
+</script>
+</body>
+</html>
