@@ -97,6 +97,9 @@
   .add button{flex:1;min-height:44px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);font:600 14px system-ui,sans-serif}
   .resumen{font-size:14px;line-height:1.5}
   .lnk{background:none;border:none;color:var(--acc);text-decoration:underline;font:inherit;font-size:13px;padding:0 4px;cursor:pointer}
+  .sendIn{display:flex;gap:8px;max-width:560px;margin:0 auto}
+  .sendIn button{margin:0!important;flex:1}
+  .sendIn #btnCancelar{flex:0 0 32%;background:var(--bg)!important;color:var(--tx)!important;border:1px solid var(--ln)!important}
   .send{position:fixed;left:0;right:0;bottom:0;padding:12px;background:var(--card);border-top:1px solid var(--ln)}
   .send button{display:block;width:100%;max-width:560px;margin:0 auto;min-height:56px;border:none;border-radius:12px;
     background:var(--acc);color:#111;font:700 18px system-ui,sans-serif;cursor:pointer}
@@ -335,7 +338,7 @@
   </section>
 </main>
 
-<div class="send hidden" id="barEnviar"><button id="btnEnviar" type="button">Enviar tarea</button></div>
+<div class="send hidden" id="barEnviar"><div class="sendIn"><button id="btnCancelar" type="button">Cancelar</button><button id="btnEnviar" type="button">Enviar tarea</button></div></div>
 
 <datalist id="dlUsuarios"></datalist>
 <datalist id="dlSup"></datalist>
@@ -1447,7 +1450,7 @@ var CTO = (function(){
     if (e){ mostrar('err', esc(e)); return; }
     var prev = ls(K_TURNO + '_' + ses.usuario);
     if (!prev || prev.fecha !== t.fecha || prev.turno !== t.turno) ls(K_HECHAS, []);
-    ls(K_TURNO + '_' + ses.usuario, t);
+    ls(K_TURNO + '_' + ses.usuario, t); ls(K_TURNO + '_abierto_' + ses.usuario, null);
     $('resultado').innerHTML = '';
     turnoListo(true);
     pintarHechas();
@@ -1550,6 +1553,12 @@ var CTO = (function(){
   }
   function resumenTxt(p){ return p.tipo + (p.equipo ? ' · ' + p.equipo : '') + (p.circuito ? ' · ' + p.circuito : ''); }
 
+  /* cancelar: borra lo escrito y vuelve a los datos del turno (también al volver a entrar) */
+  $('btnCancelar').onclick = function(){
+    if (!confirm('¿Cancelar esta tarea? Se borra lo que lleva escrito y vuelve a los datos del turno.')) return;
+    limpiarTarea(); ls(K_TURNO + '_abierto_' + ses.usuario, true);
+    $('resultado').innerHTML = ''; turnoListo(false); window.scrollTo({ top: 0 });
+  };
   $('btnEnviar').onclick = function(){
     var p = armar(), e = validar(p);
     if (e){ mostrar('err', esc(e)); return; }
@@ -1690,7 +1699,7 @@ var CTO = (function(){
     $('lblUsuario').textContent = ses.usuario; $('lblArea').textContent = ses.area; pintarAreaTurno();
     aplicarListas(ls(K_LISTAS + ses.area));
     var t = ls(K_TURNO + '_' + ses.usuario), h = hoyTurno();
-    if (t && t.fecha === h.fecha && t.turno === h.turno){ pintarTurno(t); turnoListo(true); }
+    if (t && t.fecha === h.fecha && t.turno === h.turno){ pintarTurno(t); turnoListo(!ls(K_TURNO + '_abierto_' + ses.usuario)); }
     else {
       pintarTurno(Object.assign({}, t || {}, { fecha: h.fecha, turno: h.turno }));
       turnoListo(false);
