@@ -1105,8 +1105,11 @@ var CTO = (function(){
     if (!retiro && el === 'CABLE'){
       // observación del tramo (cable + su caja + sus torres), opcional
       var ob = document.createElement('div'); ob.className = 'obsTr';
-      ob.innerHTML = '<label style="margin:4px 0 2px;font-weight:600;font-size:13px">Observación del tramo <span class="ayuda" style="display:inline">(opcional)</span></label><textarea class="obsTramo" rows="2" placeholder="Algo importante del cable, la caja o las torres de este tramo"></textarea>';
+      ob.innerHTML = '<label style="margin:4px 0 2px;font-weight:600;font-size:13px">Observación del tramo <span class="ayuda" style="display:inline">(opcional)</span></label>' +
+        '<div class="chips obsChips" style="margin:2px 0 6px"><button type="button" data-v="Bajante">Bajante</button><button type="button" data-v="Tubo">Tubo</button><button type="button" data-v="Puente vía">Puente vía</button></div>' +
+        '<textarea class="obsTramo" rows="2" placeholder="Algo importante del cable, la caja o las torres de este tramo"></textarea>';
       $(cont).appendChild(ob); d._obs = ob;
+      ob.querySelector('.obsChips').onclick = function(ev){ var b = ev.target.closest('button'); if (b) b.classList.toggle('sel'); };
     }
     pintarDestino();
     d.querySelector('.num').focus();
@@ -1220,7 +1223,7 @@ var CTO = (function(){
       var i = nc++;
       det[i] = d._det ? Array.prototype.map.call(d._det.querySelectorAll('.chips .sel'), function(b){ return b.dataset.v; }) : [];
       if (d._det && !d._det.querySelector('.torAg').classList.contains('hidden')) d._det.querySelectorAll('.tr').forEach(function(r){
-        var n = r.querySelector('.tnum').value.trim().toUpperCase(); if (n) torres.push({ elemento: 'TORRE', numero: n, posicion: r.querySelector('.tpos').value, par: i, obs: d._obs ? d._obs.querySelector('.obsTramo').value.trim() : '' });
+        var n = r.querySelector('.tnum').value.trim().toUpperCase(); if (n) torres.push({ elemento: 'TORRE', numero: n, posicion: r.querySelector('.tpos').value, par: i, obs: obsDe(d) });
       });
     });
     return { cajaRef: $('cajaRefAv').value.trim().toUpperCase(), equipo: eq, detallesTramo: det, torres: torres,
@@ -1520,9 +1523,15 @@ var CTO = (function(){
     return err;
   }
   /* observación de cada tramo: la del cable N vale para la caja N y las torres de ese cable */
+  /* lo marcado (Bajante, Tubo, Puente vía) va primero y luego lo escrito: "Bajante, Tubo · texto" */
+  function obsDe(d){
+    if (!d._obs) return '';
+    var m = Array.prototype.map.call(d._obs.querySelectorAll('.obsChips button.sel'), function(b){ return b.dataset.v; }).join(', ');
+    return [m, d._obs.querySelector('.obsTramo').value.trim()].filter(Boolean).join(' · ');
+  }
   function obsTramos(){
     return Array.prototype.filter.call($('agregados').querySelectorAll('.comp[data-elemento=CABLE]'), function(d){ return d.querySelector('.num').value.trim(); })
-      .map(function(d){ return d._obs ? d._obs.querySelector('.obsTramo').value.trim() : ''; });
+      .map(obsDe);
   }
   function leerComp(cont){
     var ot = cont === 'agregados' ? obsTramos() : [], nc = 0, nj = 0;
