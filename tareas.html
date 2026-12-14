@@ -155,6 +155,8 @@
     <div id="turnoForm">
       <p class="mut" style="margin:0">Reporta: <b id="lblUsuario"></b> · <span id="lblArea"></span>
         <button type="button" class="lnk" id="btnSalir">salir</button></p>
+      <label for="areaTurno">PIT / mina</label>
+      <select id="areaTurno"></select>
       <div class="row2">
         <div><label for="fecha">Fecha inicio de turno</label><input id="fecha" type="date"></div>
         <div><label>Turno</label><div class="seg" id="turno"><button type="button" data-v="Día">Día</button><button type="button" data-v="Noche">Noche</button></div></div>
@@ -167,10 +169,18 @@
       <input id="supervisor" list="dlSup" autocomplete="off">
       <label>Técnicos</label>
       <div class="row2"><input id="tec1" list="dlTec" autocomplete="off" placeholder="Técnico 1"><input id="tec2" list="dlTec" autocomplete="off" placeholder="Técnico 2"></div>
-      <label for="operador">Operador(es)</label>
-      <input id="operador" list="dlOpe" autocomplete="off" placeholder="Vacío si no hubo">
-      <label>Enrollacable(s)</label>
+      <label>Enrollacable</label>
       <div class="chips" id="enrollacables"></div>
+      <label>Operador(es) del enrollacable</label>
+      <div class="row2"><input id="ope1" list="dlOpe" autocomplete="off" placeholder="Operador 1 (vacío si no hubo)"><input id="ope2" list="dlOpe" autocomplete="off" placeholder="Operador 2"></div>
+      <label>¿Se utilizó otro enrollacable?</label>
+      <div class="seg" id="otroEnr"><button type="button" data-v="NO">No</button><button type="button" data-v="SI">Sí</button></div>
+      <div id="bloqEnr2" class="hidden">
+        <label>Segundo enrollacable</label>
+        <div class="chips" id="enrollacables2"></div>
+        <label>Operador(es) del segundo enrollacable</label>
+        <div class="row2"><input id="ope3" list="dlOpe" autocomplete="off" placeholder="Operador 1"><input id="ope4" list="dlOpe" autocomplete="off" placeholder="Operador 2"></div>
+      </div>
       <div class="add" style="margin-top:12px"><button type="button" id="btnTurnoOk">Listo, guardar datos del turno</button></div>
     </div>
   </section>
@@ -741,9 +751,15 @@ var CTO = (function(){
   }
   function chipsSel(id){ return Array.prototype.filter.call($(id).children, function(b){ return b.classList.contains('sel'); }).map(function(b){ return b.dataset.v; }); }
   function chipsMarcar(id, vals){ Array.prototype.forEach.call($(id).children, function(b){ b.classList.toggle('sel', (vals || []).indexOf(b.dataset.v) >= 0); }); }
-  ['enrollacables','justificaciones'].forEach(function(id){
-    $(id).addEventListener('click', function(ev){ var b = ev.target.closest('button'); if (b) b.classList.toggle('sel'); if (id === 'justificaciones') pintarJustMin(); });
+  ['enrollacables','enrollacables2','justificaciones'].forEach(function(id){
+    $(id).addEventListener('click', function(ev){
+      var b = ev.target.closest('button'); if (!b) return;
+      if (id !== 'justificaciones'){ chipsMarcar(id, b.classList.contains('sel') ? [] : [b.dataset.v]); return; }   // un equipo por casilla
+      b.classList.toggle('sel'); pintarJustMin();
+    });
   });
+  seg('otroEnr', 'otroEnr', pintarEnr2);
+  function pintarEnr2(){ $('bloqEnr2').classList.toggle('hidden', st.otroEnr !== 'SI'); }
   /* minutos por demora: una casilla por cada justificación marcada */
   function leerJustMin(){
     var o = {};
@@ -1378,9 +1394,15 @@ var CTO = (function(){
   }
   $('grupo').addEventListener('change', pintarCuadrillas);
   function leerTurno(){
-    return { fecha: $('fecha').value, turno: st.turno, grupo: $('grupo').value, cuadrilla: $('cuadrilla').value,
+    var otro = st.otroEnr === 'SI';
+    var t = { fecha: $('fecha').value, turno: st.turno, grupo: $('grupo').value, cuadrilla: $('cuadrilla').value,
       supervisor: $('supervisor').value.trim(), tecnicos: [$('tec1').value.trim(), $('tec2').value.trim()].filter(Boolean),
-      operadores: $('operador').value.trim() ? [$('operador').value.trim()] : [], enrollacables: chipsSel('enrollacables') };
+      otroEnr: otro ? 'SI' : 'NO',
+      enr1: chipsSel('enrollacables'), ope1: [$('ope1').value.trim(), $('ope2').value.trim()].filter(Boolean),
+      enr2: otro ? chipsSel('enrollacables2') : [], ope2: otro ? [$('ope3').value.trim(), $('ope4').value.trim()].filter(Boolean) : [] };
+    var uni = function(a){ return a.filter(function(x, i){ return a.indexOf(x) === i; }); };
+    t.operadores = uni(t.ope1.concat(t.ope2)); t.enrollacables = uni(t.enr1.concat(t.enr2));
+    return t;
   }
   function errTurno(t){
     if (!t.fecha) return 'Falta la fecha del turno.';
@@ -1389,13 +1411,19 @@ var CTO = (function(){
     if (!t.cuadrilla) return 'Falta la cuadrilla.';
     if (!t.supervisor) return 'Falta el supervisor.';
     if (!t.tecnicos.length) return 'Faltan los técnicos.';
+    if (t.ope1.length && !t.enr1.length) return 'Elija el enrollacable que manejó el operador.';
+    if (t.otroEnr === 'SI' && !t.enr2.length) return 'Elija el segundo enrollacable o marque No.';
+    if (t.otroEnr === 'SI' && t.enr2[0] === t.enr1[0]) return 'El segundo enrollacable es el mismo que el primero.';
     return '';
   }
   function pintarTurno(t){
     $('fecha').value = t.fecha || ''; st.turno = t.turno || ''; marcar('turno', st.turno);
     $('grupo').value = t.grupo || ''; pintarCuadrillas(); $('cuadrilla').value = t.cuadrilla || '';
     $('supervisor').value = t.supervisor || ''; $('tec1').value = (t.tecnicos || [])[0] || ''; $('tec2').value = (t.tecnicos || [])[1] || '';
-    $('operador').value = (t.operadores || [])[0] || ''; chipsMarcar('enrollacables', t.enrollacables);
+    var o1 = t.ope1 || t.operadores || [], o2 = t.ope2 || [], e1 = t.enr1 || (t.enrollacables || []).slice(0, 1), e2 = t.enr2 || [];
+    $('ope1').value = o1[0] || ''; $('ope2').value = o1[1] || ''; $('ope3').value = o2[0] || ''; $('ope4').value = o2[1] || '';
+    chipsMarcar('enrollacables', e1); chipsMarcar('enrollacables2', e2);
+    st.otroEnr = t.otroEnr || (e2.length ? 'SI' : 'NO'); marcar('otroEnr', st.otroEnr); pintarEnr2();
   }
   function turnoListo(ok){
     var t = leerTurno();
@@ -1407,8 +1435,8 @@ var CTO = (function(){
     if (ok){
       var f = t.fecha.split('-');
       $('turnoResumen').innerHTML = '<b>' + f[2] + '/' + f[1] + ' · ' + esc(t.turno) + ' · Grupo ' + esc(t.grupo) + ' · Cuadrilla ' + esc(t.cuadrilla) + '</b><br>' +
-        'Sup: ' + esc(t.supervisor) + '<br>Téc: ' + esc(t.tecnicos.join(', ')) + (t.operadores.length ? '<br>Op: ' + esc(t.operadores.join(', ')) : '') +
-        (t.enrollacables.length ? '<br>Enrollacable: ' + esc(t.enrollacables.join(', ')) : '') +
+        'Sup: ' + esc(t.supervisor) + '<br>Téc: ' + esc(t.tecnicos.join(', ')) + ((t.enr1.length || t.ope1.length) ? '<br>Enrollacable ' + esc(t.enr1[0] || '—') + (t.ope1.length ? ' · Op: ' + esc(t.ope1.join(', ')) : '') : '') +
+        (t.enr2.length ? '<br>Enrollacable ' + esc(t.enr2[0]) + (t.ope2.length ? ' · Op: ' + esc(t.ope2.join(', ')) : '') : '') +
         ' <button type="button" class="lnk" id="btnTurnoEdit">cambiar</button>';
       $('btnTurnoEdit').onclick = function(){ turnoListo(false); };
       calcTiempo();
@@ -1634,6 +1662,7 @@ var CTO = (function(){
     datalist('dlSup', x.supervisores); datalist('dlTec', x.tecnicos); datalist('dlOpe', x.operadores);
     datalist('dlEquipos', x.equipos); datalist('dlCircuitos', x.circuitos); datalist('dlAcopios', x.acopios);
     var enr = chipsSel('enrollacables'); chips('enrollacables', x.enrollacables); chipsMarcar('enrollacables', enr);
+    var enr2 = chipsSel('enrollacables2'); chips('enrollacables2', x.enrollacables); chipsMarcar('enrollacables2', enr2);
     var ju = chipsSel('justificaciones'); chips('justificaciones', x.justificaciones); chipsMarcar('justificaciones', ju); pintarJustMin();
     $('estado').innerHTML = (x.estados || []).map(function(v){ return '<button type="button" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('');
     marcar('estado', st.estado);
@@ -1658,7 +1687,7 @@ var CTO = (function(){
     $('cardIngreso').classList.toggle('hidden', on);
     $('cardTurno').classList.toggle('hidden', !on);
     if (!on){ ['cardTarea','cardComp','barEnviar','cardHechas'].forEach(function(id){ $(id).classList.add('hidden'); }); return; }
-    $('lblUsuario').textContent = ses.usuario; $('lblArea').textContent = ses.area;
+    $('lblUsuario').textContent = ses.usuario; $('lblArea').textContent = ses.area; pintarAreaTurno();
     aplicarListas(ls(K_LISTAS + ses.area));
     var t = ls(K_TURNO + '_' + ses.usuario), h = hoyTurno();
     if (t && t.fecha === h.fecha && t.turno === h.turno){ pintarTurno(t); turnoListo(true); }
@@ -1692,11 +1721,24 @@ var CTO = (function(){
     }).withFailureHandler(function(){ $('btnIngresar').disabled = false; mostrar('err', 'No se pudo conectar. Intente de nuevo.'); })
       .ingresar(u, pin);
   };
+  /* PIT / mina: se puede cambiar desde los datos del turno */
+  function pintarAreaTurno(){
+    if (!ses) return;
+    var arr = (ls('tar_areas') || []).slice(); if (arr.indexOf(ses.area) < 0) arr.push(ses.area);
+    $('areaTurno').innerHTML = arr.map(function(a){ return '<option>' + esc(a) + '</option>'; }).join('');
+    $('areaTurno').value = ses.area;
+  }
+  $('areaTurno').addEventListener('change', function(){
+    var a = this.value; if (!ses || !a || a === ses.area) return;
+    ses.area = a; ls(K_SES, ses); $('lblArea').textContent = a;
+    aplicarListas(ls(K_LISTAS + a)); cargarListas();
+  });
   function cargarInicio(){
     if (!gs()) return;
     gs().withSuccessHandler(function(x){
       $('areaSel').innerHTML = '<option value="">Elija…</option>' + x.areas.map(function(a){ return '<option>' + esc(a) + '</option>'; }).join('');
       datalist('dlUsuarios', x.usuarios);
+      ls('tar_areas', x.areas); pintarAreaTurno();
       if (x.url){ $('lnkInv').href = x.url + '?vista=inventario'; $('lnkInv').hidden = false; $('lnkCaj').href = 'cajas.html'; $('lnkCaj').hidden = false; }
       if (!ses) $('sub').textContent = 'Ingrese con su usuario';
     }).withFailureHandler(function(){}).getInicioTareas();
