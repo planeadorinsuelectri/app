@@ -101,6 +101,13 @@
   .sendIn button{margin:0!important;flex:1}
   .sendIn #btnCancelar{flex:0 0 32%;background:var(--bg)!important;color:var(--tx)!important;border:1px solid var(--ln)!important}
   #cardComp.sininv .invx{display:none!important}
+  #cardTarea.secs{background:none;border:none;padding:0}
+  .sub{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+  .sub h3{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+  .sub h3 b,.card h2 b.n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#111;font-size:12px;letter-spacing:0;margin-right:6px}
+  .hora input.malo{border-color:var(--err);outline:2px solid var(--err)}
+  .jmo{margin:0 0 8px}
+  #danosLista .item{border-top:none;border-bottom:1px solid var(--ln)}
   .send{position:fixed;left:0;right:0;bottom:0;padding:12px;background:var(--card);border-top:1px solid var(--ln)}
   .send button{display:block;width:100%;max-width:560px;margin:0 auto;min-height:56px;border:none;border-radius:12px;
     background:var(--acc);color:#111;font:700 18px system-ui,sans-serif;cursor:pointer}
@@ -190,8 +197,9 @@
   </section>
 
   <!-- la tarea -->
-  <section class="card hidden" id="cardTarea">
-    <h2>Tarea</h2>
+  <section class="card hidden secs" id="cardTarea">
+    <div class="sub">
+    <h3><b>1</b> Actividad</h3>
     <label style="margin-top:0">¿En esta actividad hubo tiempo DOWN?</label>
     <div class="seg" id="clase"><button type="button" data-v="DOWN">SÍ, hubo DOWN</button><button type="button" data-v="NO DOWN">NO</button></div>
 
@@ -205,6 +213,11 @@
 
     <label>Estado de la tarea</label>
     <div class="seg s3" id="estado"></div>
+    </div>
+
+    <div class="sub">
+    <h3><b>2</b> Horas</h3>
+    <p class="ayuda" style="margin-top:0">Cada hora debe ser igual o mayor que la anterior.</p>
 
     <div id="bxElec" class="bloque hidden">
       <label>Hora en que paró el equipo (falla)</label>
@@ -224,6 +237,10 @@
     <label>Hora de finalización</label>
     <div class="hora"><input id="hFin" type="time"><button type="button" data-ahora="hFin">Ahora</button></div>
     <p class="ayuda" id="ayTiempo"></p>
+    </div>
+
+    <div class="sub hidden" id="secFalla">
+    <h3><b>3</b> Falla / daños</h3>
 
     <div id="bxEncFalla" class="hidden">
       <label>¿Encontró alguna falla? <span class="mut">(cable, caja, torre u otro elemento dañado)</span></label>
@@ -231,7 +248,8 @@
     </div>
     <div id="bxFalla" class="bloque hidden">
       <div id="bxTax" class="hidden">
-        <label>¿Qué falló?</label>
+        <div id="danosLista"></div>
+        <label id="lbQueFallo">¿Qué falló?</label>
         <div class="seg s4" id="taxComp"></div>
         <div id="bxTaxDet" class="hidden">
           <div id="bxTaxNum">
@@ -255,6 +273,8 @@
             <select id="taxModo"></select>
             <p class="ayuda" id="ayModo"></p>
           </div>
+          <div class="add"><button type="button" id="btnOtroDano">+ Otro daño</button></div>
+          <p class="ayuda">Si hubo más de un elemento dañado, toque "+ Otro daño" y llene el siguiente.</p>
         </div>
       </div>
       <div id="bxFallaVieja">
@@ -264,19 +284,24 @@
         <select id="modo"></select>
       </div>
     </div>
+    </div>
 
-    <label for="descripcion">Descripción de la actividad</label>
+    <div class="sub">
+    <h3><b>4</b> Descripción y fotos</h3>
+    <label for="descripcion" style="margin-top:0">Descripción de la actividad</label>
     <textarea id="descripcion" placeholder="Paso a paso de lo que se hizo. Si hizo pruebas de aislamiento, escriba los resultados."></textarea>
 
     <label>Fotos <span class="mut">(opcional: condición encontrada y reparación)</span></label>
     <input id="fotoIn" type="file" accept="image/*" multiple>
     <div class="fotos" id="fotos"></div>
+    </div>
 
-    <div id="bxDown" class="bloque hidden">
-      <label>Justificación <span class="mut">(puede marcar varias)</span></label>
+    <div id="bxDown" class="sub hidden">
+      <h3><b>5</b> Demoras del DOWN</h3>
+      <label style="margin-top:0">Justificación <span class="mut">(puede marcar varias)</span></label>
       <div class="chips" id="justificaciones"></div>
       <div id="bxJustMin" class="hidden">
-        <label>Minutos de cada demora <span class="mut">(cuánto tiempo del DOWN se fue en cada una)</span></label>
+        <label>Minutos y observación de cada demora <span class="mut">(cuánto tiempo del DOWN se fue en cada una y por qué)</span></label>
         <div id="justMin"></div>
         <p class="ayuda" id="ayJustMin" style="margin-top:4px"></p>
       </div>
@@ -293,16 +318,19 @@
       </div>
     </div>
 
-    <label>¿Se intervino el cable cola?</label>
+    <div class="sub">
+    <h3><b>6</b> Cable cola</h3>
+    <label style="margin-top:0">¿Se intervino el cable cola?</label>
     <div class="seg" id="cableCola"><button type="button" data-v="Si">SÍ</button><button type="button" data-v="No">NO</button></div>
     <div id="bxCola" class="hidden">
       <label for="inspeccionCola">¿Qué encontró en la inspección visual del cable cola?</label>
       <textarea id="inspeccionCola" placeholder="Si no encontró nada escriba SIN NOVEDAD"></textarea>
     </div>
+    </div>
   </section>
 
   <section class="card hidden sininv" id="cardComp">
-    <h2>Cables, cajas y torres</h2>
+    <h2><b class="n">7</b> Cables, cajas y torres</h2>
     <p class="mut" style="margin-top:0">Por ahora (pruebas) solo se anotan los cables, cajas y torres agregados y retirados. No cambia el inventario: queda guardado en la tarea y se aplica después.</p>
     <label style="margin-top:0">Agregados (instalados)</label>
     <div class="seg invx" id="modoAg"><button type="button" data-v="FINAL" class="sel">Al final del circuito</button><button type="button" data-v="AVANCE">Cable de avance</button></div>
@@ -770,11 +798,17 @@ var CTO = (function(){
     Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-j]'), function(i){ o[i.dataset.j] = i.value.trim(); });
     return o;
   }
+  function leerJustObs(){
+    var o = {};
+    Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-o]'), function(i){ o[i.dataset.o] = i.value.trim(); });
+    return o;
+  }
   function pintarJustMin(){
-    var sel = chipsSel('justificaciones'), prev = leerJustMin();
+    var sel = chipsSel('justificaciones'), prev = leerJustMin(), prevO = leerJustObs();
     $('bxJustMin').classList.toggle('hidden', !sel.length);
     $('justMin').innerHTML = sel.map(function(j){
-      return '<div class="jm"><span>' + esc(j) + '</span><input data-j="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(prev[j] || '') + '"></div>';
+      return '<div class="jm"><span>' + esc(j) + '</span><input data-j="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(prev[j] || '') + '"></div>' +
+        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación de esta demora (obligatoria)" value="' + esc(prevO[j] || '') + '">';
     }).join('');
     sumaJustMin();
   }
@@ -799,7 +833,30 @@ var CTO = (function(){
   function absMin(v){ var m = minDe(v); if (m == null) return null; return (st.turno === 'Noche' && m < 720) ? m + 1440 : m; }
   function dur(a, b){ var x = absMin($(a).value), y = absMin($(b).value); return (x == null || y == null) ? null : y - x; }
   function txtMin(m){ return Math.floor(m / 60) + ' h ' + pad(m % 60) + ' min'; }
+  /* orden de las horas: parada ≤ inicio ≤ desenergización ≤ entrega ≤ finalización (iguales sí, menores no) */
+  var NOMH = { hParada: 'la parada del equipo', hInicio: 'el inicio', hDesen: 'la desenergización', hEntrega: 'la entrega', hFin: 'la finalización' };
+  function horasActivas(){
+    var a = ['hInicio'];
+    if (esElec()) a.unshift('hParada');
+    if (st.clase === 'DOWN') a.push('hDesen', 'hEntrega');
+    a.push('hFin');
+    return a;
+  }
+  function errHoras(){
+    var a = horasActivas();
+    for (var i = 0; i < a.length; i++) for (var j = i + 1; j < a.length; j++){
+      var x = absMin($(a[i]).value), y = absMin($(a[j]).value);
+      if (x != null && y != null && y < x){
+        var m = NOMH[a[j]];
+        return { ids: [a[i], a[j]], msg: 'Revise las horas: ' + m.charAt(0).toUpperCase() + m.slice(1) + ' (' + $(a[j]).value + ') quedó antes de ' + NOMH[a[i]] + ' (' + $(a[i]).value + '). Debe ser igual o mayor.' };
+      }
+    }
+    return null;
+  }
   function calcTiempo(){
+    var eh = errHoras();
+    ['hParada','hInicio','hDesen','hEntrega','hFin'].forEach(function(id){ $(id).classList.toggle('malo', !!eh && eh.ids.indexOf(id) >= 0); });
+    if (eh){ $('ayTiempo').textContent = eh.msg; $('ayTiempo').style.color = 'var(--err)'; sumaJustMin(); return; }
     var t = dur('hInicio', 'hFin'), d = st.clase === 'DOWN' ? dur('hDesen', 'hEntrega') : null;
     var p = [];
     if (t != null) p.push(t < 0 ? 'Revise: la finalización quedó antes del inicio' : 'Duración: ' + txtMin(t));
@@ -836,6 +893,7 @@ var CTO = (function(){
     $('bxEncFalla').classList.toggle('hidden', elec || !hayTax || !st.clase || !$('tipo').value);
     $('bxFalla').classList.toggle('hidden', !(elec || conFallaEnc()));
     $('bxTax').classList.toggle('hidden', !hayTax); $('bxFallaVieja').classList.toggle('hidden', hayTax);
+    $('secFalla').classList.toggle('hidden', $('bxEncFalla').classList.contains('hidden') && $('bxFalla').classList.contains('hidden'));
     var vol = esVoladura();
     $('ayDesen').textContent = vol ? 'En voladura: hora en que producción entrega el equipo.' : '';
     $('ayEntrega').textContent = vol ? 'En voladura: hora en que se entrega el equipo desenergizado y se notifica a mantenimiento.' : '';
@@ -897,7 +955,7 @@ var CTO = (function(){
   $('taxElem').addEventListener('change', function(){ pintarTaxModo(); });
   $('taxModo').addEventListener('change', pintarAyModo);
   $('taxNum').addEventListener('change', function(){
-    if (st.taxComp !== 'CABLE') return;
+    if (st.taxComp !== 'CABLE' || SIN_INV) return;   // pruebas: no se consulta el inventario
     var n = norm($('taxNum').value), it = (L.items || []).find(function(i){ return i[1] === 'CABLE' && norm(i[3]) === n; });
     if (!it){ $('ayRol').textContent = n ? 'No está en el inventario de esta mina.' : ''; return; }
     var d = String(it[9] || ''), rol = /cola/i.test(d) ? 'Cola' : /tubo/i.test(d) ? 'Tubo' : /bajante/i.test(d) ? 'Bajante' : '';
@@ -910,6 +968,53 @@ var CTO = (function(){
     return { comp: st.taxComp, num: $('taxNum').value.trim().toUpperCase(), rol: $('taxRol').value, elem: $('taxElem').value,
       pos: st.taxComp === 'OTRO' ? '' : (txt ? $('taxPosTxt').value.trim() : $('taxPos').value), modo: st.taxComp === 'OTRO' ? '' : $('taxModo').value };
   }
+  /* varios daños: los ya agregados quedan en st.danos; el del formulario es el que se está llenando */
+  st.danos = [];
+  function errTax(t, conPos){
+    if (!t) return 'Diga qué falló: cable, caja, torre u otro.';
+    if (t.comp !== 'OTRO' && !t.num) return 'Escriba el número (si no lo sabe escriba SIN NUMERO).';
+    if (!t.elem) return t.comp === 'OTRO' ? 'Elija qué falló.' : 'Elija el elemento que falló.';
+    if (t.comp !== 'OTRO' && !t.modo) return 'Elija el modo de falla.';
+    if (conPos && t.comp !== 'OTRO' && !$('bxTaxPos').classList.contains('hidden') && !t.pos) return 'Elija la posición (' + $('lbTaxPos').textContent + ').';
+    return '';
+  }
+  function txtDano(t){
+    var C = (L && L.tax && L.tax.componentes) || {};
+    return (t.comp === 'OTRO' ? 'Otro' : String(C[t.comp] || t.comp).split(' ')[0]) + (t.num ? ' ' + t.num : '') + ' · ' + t.elem +
+      (t.pos ? ' (' + t.pos + ')' : '') + (t.modo ? ' · ' + t.modo : '');
+  }
+  function pintarDanos(){
+    $('danosLista').innerHTML = st.danos.map(function(t, i){
+      return '<div class="item"><span><b>Daño ' + (i + 1) + ':</b> ' + esc(txtDano(t)) + '</span><span style="white-space:nowrap">' +
+        '<button type="button" class="lnk" data-ed="' + i + '">editar</button> <button type="button" data-qd="' + i + '">✕</button></span></div>';
+    }).join('');
+    $('lbQueFallo').textContent = st.danos.length ? '¿Qué falló? (daño ' + (st.danos.length + 1) + ', si hubo otro)' : '¿Qué falló?';
+  }
+  function limpiarTaxForm(){
+    st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('taxRol').value = ''; $('ayRol').textContent = '';
+    $('bxTaxDet').classList.add('hidden');
+  }
+  function danosTodos(){
+    if (!pideFalla() || !(L && L.tax)) return [];
+    var a = st.danos.slice(), t = leerTax(); if (t) a.push(t);
+    return a;
+  }
+  $('btnOtroDano').addEventListener('click', function(){
+    var t = leerTax(), e = errTax(t, true);
+    if (e){ mostrar('err', esc('Daño ' + (st.danos.length + 1) + ': ' + e)); return; }
+    st.danos.push(t); limpiarTaxForm(); pintarDanos();
+    $('resultado').innerHTML = '';
+    $('danosLista').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('danosLista').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.qd != null){ if (!confirm('¿Quitar este daño?')) return; st.danos.splice(+b.dataset.qd, 1); pintarDanos(); return; }
+    if (st.taxComp){ mostrar('warn', 'Primero agregue (+ Otro daño) o borre el daño que está llenando.'); return; }
+    var t = st.danos.splice(+b.dataset.ed, 1)[0];
+    st.taxComp = t.comp; marcar('taxComp', t.comp); pintarTaxElem(t.elem);
+    $('taxNum').value = t.num || ''; $('taxRol').value = t.rol || ''; pintarTaxModo(t.pos, t.modo);
+    pintarDanos();
+  });
 
   /* ---------- fotos (se achican antes de guardarlas) ---------- */
   $('fotoIn').addEventListener('change', function(){
@@ -1471,9 +1576,10 @@ var CTO = (function(){
       hParada: esElec() ? $('hParada').value : '', hInicio: $('hInicio').value,
       hDesen: st.clase === 'DOWN' ? $('hDesen').value : '', hEntrega: st.clase === 'DOWN' ? $('hEntrega').value : '', hFin: $('hFin').value,
       componente: esElec() && !(L && L.tax) ? $('componente').value : '', modo: esElec() && !(L && L.tax) ? $('modo').value : '',
-      encontroFalla: esElec() ? '' : (L && L.tax ? st.encFalla : ''), tax: leerTax(), fotos: st.fotos.slice(),
+      encontroFalla: esElec() ? '' : (L && L.tax ? st.encFalla : ''), tax: danosTodos()[0] || null, taxOtros: danosTodos().slice(1), fotos: st.fotos.slice(),
       justificaciones: st.clase === 'DOWN' ? chipsSel('justificaciones') : [],
       justMin: st.clase === 'DOWN' ? leerJustMin() : {},
+      justObs: st.clase === 'DOWN' ? leerJustObs() : {},
       lineaTiempo: st.clase === 'DOWN' ? $('lineaTiempo').value.trim() : '',
       cambioPlan: st.clase === 'DOWN' ? st.cambioPlan : '', descCambio: $('descCambio').value.trim(), minCambio: $('minCambio').value.trim(),
       cableCola: st.cableCola, inspeccionCola: $('inspeccionCola').value.trim(),
@@ -1487,7 +1593,7 @@ var CTO = (function(){
   }
   var SIN_INV = true;   // true = Tareas no se valida ni cambia el inventario (modo pruebas)
   function validar(p){
-    var e = errTurno(p); if (e) return e;
+    var e = errTurno(leerTurno()); if (e) return e;
     if (!p.clase) return 'Diga si hubo DOWN.';
     if (!p.tipo) return 'Elija el tipo de trabajo.';
     if (!p.equipo && !p.circuito) return 'Escriba el equipo o el circuito.';
@@ -1498,21 +1604,11 @@ var CTO = (function(){
     if (down && fin && !p.hDesen) return 'Falta la hora de desenergización.';
     if (down && fin && !p.hEntrega) return 'Falta la hora de entrega a producción.';
     if (fin && !p.hFin) return 'Falta la hora de finalización.';
-    var ord = [['hInicio','hFin','la finalización quedó antes del inicio']];
-    if (down) ord = ord.concat([['hInicio','hDesen','la desenergización quedó antes del inicio'], ['hDesen','hEntrega','la entrega quedó antes de la desenergización'],
-      ['hEntrega','hFin','la finalización quedó antes de la entrega'], ['hParada','hEntrega','la entrega quedó antes de la parada del equipo']]);
-    for (var i = 0; i < ord.length; i++){
-      var x = absMin(p[ord[i][0]]), y = absMin(p[ord[i][1]]);
-      if (x != null && y != null && y < x) return 'Revise las horas: ' + ord[i][2] + '.';
-    }
+    var eh = errHoras(); if (eh) return eh.msg;
     if (!elec && L && L.tax && !p.encontroFalla) return 'Diga si encontró alguna falla.';
     if (((elec && fin) || p.encontroFalla === 'Si') && L && L.tax){
-      var t = p.tax;
-      if (!t) return 'Diga qué falló: cable, caja, torre u otro.';
-      if (t.comp !== 'OTRO' && !t.num) return 'Escriba el número (si no lo sabe escriba SIN NUMERO).';
-      if (!t.elem) return t.comp === 'OTRO' ? 'Elija qué falló.' : 'Elija el elemento que falló.';
-      if (t.comp !== 'OTRO' && !t.modo) return 'Elija el modo de falla.';
-      if (t.comp !== 'OTRO' && !$('bxTaxPos').classList.contains('hidden') && !t.pos) return 'Elija la posición (' + $('lbTaxPos').textContent + ').';
+      var tAct = leerTax();
+      if (tAct || !st.danos.length){ var et = errTax(tAct, true); if (et) return (st.danos.length ? 'Daño ' + (st.danos.length + 1) + ': ' : '') + et; }
     } else {
       if (elec && fin && !p.componente) return 'Elija el componente que falló.';
       if (elec && fin && !p.modo) return 'Elija el modo de falla.';
@@ -1524,6 +1620,7 @@ var CTO = (function(){
         var vj = p.justMin[p.justificaciones[q]] || '';
         if (!/^\d+$/.test(vj)) return 'Escriba los minutos de la demora "' + p.justificaciones[q] + '" (solo números, 0 si no aplica).';
         sj += +vj;
+        if (!String((p.justObs || {})[p.justificaciones[q]] || '').trim()) return 'Escriba la observación de la demora "' + p.justificaciones[q] + '".';
       }
       var dd = dur('hDesen', 'hEntrega');
       if (fin && dd != null && dd >= 0 && sj > dd) return 'Los minutos de las demoras (' + sj + ') suman más que el tiempo DOWN (' + dd + ' min).';
@@ -1636,6 +1733,7 @@ var CTO = (function(){
       .forEach(function(id){ $(id).value = ''; });
     $('componente').value = ''; $('modo').value = '';
     st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('ayRol').textContent = ''; $('bxTaxDet').classList.add('hidden');
+    st.danos = []; pintarDanos();
     st.fotos = []; pintarFotos();
     chipsMarcar('justificaciones', []); pintarJustMin();
     $('agregados').innerHTML = ''; $('retirados').innerHTML = '';
