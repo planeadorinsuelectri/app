@@ -100,6 +100,7 @@
   .sendIn{display:flex;gap:8px;max-width:560px;margin:0 auto}
   .sendIn button{margin:0!important;flex:1}
   .sendIn #btnCancelar{flex:0 0 32%;background:var(--bg)!important;color:var(--tx)!important;border:1px solid var(--ln)!important}
+  #cardComp.sininv .invx{display:none!important}
   .send{position:fixed;left:0;right:0;bottom:0;padding:12px;background:var(--card);border-top:1px solid var(--ln)}
   .send button{display:block;width:100%;max-width:560px;margin:0 auto;min-height:56px;border:none;border-radius:12px;
     background:var(--acc);color:#111;font:700 18px system-ui,sans-serif;cursor:pointer}
@@ -300,13 +301,13 @@
     </div>
   </section>
 
-  <section class="card hidden" id="cardComp">
+  <section class="card hidden sininv" id="cardComp">
     <h2>Cables, cajas y torres</h2>
-    <p class="mut" style="margin-top:0">Por ahora (pruebas) esto NO cambia el inventario: queda guardado en la tarea y se aplica después. No hay que reportarlo otra vez.</p>
-    <label style="margin-top:0">Instalados en el circuito</label>
-    <div class="seg" id="modoAg"><button type="button" data-v="FINAL" class="sel">Al final del circuito</button><button type="button" data-v="AVANCE">Cable de avance</button></div>
-    <p class="ayuda" id="ayAg">Quedan al final del circuito de la tarea. El primer cable va con la primera caja.</p>
-    <div id="bxAvance" class="hidden">
+    <p class="mut" style="margin-top:0">Por ahora (pruebas) solo se anotan los cables, cajas y torres agregados y retirados. No cambia el inventario: queda guardado en la tarea y se aplica después.</p>
+    <label style="margin-top:0">Agregados (instalados)</label>
+    <div class="seg invx" id="modoAg"><button type="button" data-v="FINAL" class="sel">Al final del circuito</button><button type="button" data-v="AVANCE">Cable de avance</button></div>
+    <p class="ayuda invx" id="ayAg">Quedan al final del circuito de la tarea. El primer cable va con la primera caja.</p>
+    <div id="bxAvance" class="hidden invx">
       <div id="vistaAv"></div>
       <div id="eqAvBox"></div>
       <label for="cajaRefAv">¿Desde qué caja se agrega el cable de avance?</label>
@@ -315,21 +316,21 @@
     </div>
     <div id="agregados"></div>
     <div class="add"><button type="button" data-ag="CABLE">+ Cable</button><button type="button" data-ag="CAJA">+ Caja</button><button type="button" data-ag="TORRE" id="btnTorreAg">+ Torre</button></div>
-    <label>Retirados del circuito</label>
-    <label for="origenRet" style="margin-top:4px;font-weight:400">¿De qué circuito retira?</label>
-    <input id="origenRet" list="dlCircuitos" autocomplete="off" placeholder="Circuito, o número de un cable o caja">
-    <p class="ayuda" id="infoOrigenRet">Escriba el circuito para escoger del listado lo que retiró. Si algo no aparece, use + Cable / + Caja.</p>
-    <div id="vistaOrigenRet"></div>
+    <label>Retirados</label>
+    <label for="origenRet" class="invx" style="margin-top:4px;font-weight:400">¿De qué circuito retira?</label>
+    <input id="origenRet" class="invx" list="dlCircuitos" autocomplete="off" placeholder="Circuito, o número de un cable o caja">
+    <p class="ayuda invx" id="infoOrigenRet">Escriba el circuito para escoger del listado lo que retiró. Si algo no aparece, use + Cable / + Caja.</p>
+    <div id="vistaOrigenRet" class="invx"></div>
     <div id="retirados" style="margin-top:8px"></div>
     <div class="add"><button type="button" data-re="CABLE">+ Cable</button><button type="button" data-re="CAJA">+ Caja</button><button type="button" data-re="TORRE">+ Torre</button></div>
-    <div id="bxDestino" class="hidden">
+    <div id="bxDestino" class="hidden invx">
       <label for="destinoRetiro">¿A qué patio o acopio llevó lo retirado?</label>
       <input id="destinoRetiro" list="dlAcopios" autocomplete="off">
     </div>
-    <label>¿Hubo cambio de CTO?</label>
-    <div class="seg" id="ctoSi"><button type="button" data-v="No" class="sel">No</button><button type="button" data-v="Si">Sí</button></div>
-    <p class="ayuda">Equipo que pasa a otro circuito, con los cables y cajas desde un punto del circuito actual.</p>
-    <div id="bxCtoT" class="hidden"></div>
+    <label class="invx">¿Hubo cambio de CTO?</label>
+    <div class="seg invx" id="ctoSi"><button type="button" data-v="No" class="sel">No</button><button type="button" data-v="Si">Sí</button></div>
+    <p class="ayuda invx">Equipo que pasa a otro circuito, con los cables y cajas desde un punto del circuito actual.</p>
+    <div id="bxCtoT" class="hidden invx"></div>
   </section>
 
   <section class="card hidden" id="cardHechas">
@@ -1224,6 +1225,7 @@ var CTO = (function(){
     var ef = errFormato(d.dataset.elemento, inp.value);
     if (ef){ info.className = 'info warn'; info.textContent = ef; return; }
     var k = norm(inp.value), conTipo = d.dataset.elemento !== 'TORRE';
+    if (SIN_INV){ info.className = 'info'; info.textContent = ''; if (conTipo) pedirTipoComp(d, '', true); pedirVoltComp(d, ''); return; }   // pruebas: no se busca en el inventario
     var m = (L && L.items || []).filter(function(x){ return x[1] === d.dataset.elemento && x[2] === k && x[7] !== 'De baja'; });
     if (!m.length){
       info.className = 'info warn'; info.textContent = 'No está en el inventario: se creará como nuevo.';
@@ -1268,7 +1270,7 @@ var CTO = (function(){
       };
     } else {
       d.dataset.tipoEst = 'opcional'; box.className = 'tb';
-      box.innerHTML = (nuevo ? 'Elemento nuevo: elija el tipo de ' + nom : 'El inventario no tiene el tipo de esta ' + nom + ': elíjalo') +
+      box.innerHTML = (SIN_INV ? 'Tipo de ' + nom : nuevo ? 'Elemento nuevo: elija el tipo de ' + nom : 'El inventario no tiene el tipo de esta ' + nom + ': elíjalo') +
         ' <span class="mut">(opcional)</span>' + sel.replace(' disabled', '');
     }
   }
@@ -1293,8 +1295,8 @@ var CTO = (function(){
         box.innerHTML = 'El inventario dice <b>' + esc(vInv) + '</b>. Elija el voltaje correcto:' + sel;
       };
     } else {
-      d.dataset.volEst = 'falta'; box.className = 'tb vb pend';
-      box.innerHTML = 'Voltaje del cable <span class="mut">(obligatorio)</span>' + sel.replace(/ disabled/g, '');
+      d.dataset.volEst = 'falta'; box.className = SIN_INV ? 'tb vb' : 'tb vb pend';
+      box.innerHTML = 'Voltaje del cable <span class="mut">(' + (SIN_INV ? 'opcional' : 'obligatorio') + ')</span>' + sel.replace(/ disabled/g, '');
     }
   }
   /* Caja que se instala y hoy está con otro cable: preguntar qué pasa con ese cable */
@@ -1359,7 +1361,7 @@ var CTO = (function(){
         if (e === 'pendiente') err = 'Confirme el tipo del ' + n + ': toque "Sí, es correcto" o "No, corregir".';
         else if (e === 'corregir' && !(d._ex.querySelector('.tipoSel') || {}).value) err = 'Elija el tipo correcto del ' + n + '.';
         else if (d.dataset.volEst === 'pendiente') err = 'Confirme el voltaje del ' + n + ': toque "Sí, es correcto" o "No, corregir".';
-        else if ((d.dataset.volEst === 'corregir' || d.dataset.volEst === 'falta') && !(d._ex.querySelector('.voltSel') || {}).value) err = 'Elija el voltaje del ' + n + ' (600 V, 8 kV o 25 kV).';
+        else if ((d.dataset.volEst === 'corregir' || (d.dataset.volEst === 'falta' && !SIN_INV)) && !(d._ex.querySelector('.voltSel') || {}).value) err = 'Elija el voltaje del ' + n + ' (600 V, 8 kV o 25 kV).';
       });
     });
     return err;
@@ -1540,7 +1542,7 @@ var CTO = (function(){
       if (!ceq[q].sin && !ceq[q].destino) return 'El circuito ' + ceq[q].origen + ' alimenta a ' + ceq[q].equipo + '. Antes de retirarlo todo, diga a qué circuito pasó el equipo (o toque "Quedó sin alimentación").';
       if (ceq[q].destino === ceq[q].origen) return ceq[q].equipo + ': el circuito nuevo no puede ser el mismo que retira.';
     }
-    if (p.retirados.length && !p.destinoRetiro) return 'Escriba a qué patio llevó lo retirado.';
+    if (!SIN_INV && p.retirados.length && !p.destinoRetiro) return 'Escriba a qué patio llevó lo retirado.';
     var ec = errComp(); if (ec) return ec;
     if (!SIN_INV && ctoT.si){ var ect = CTO.error(); if (ect) return 'Cambio de CTO: ' + ect; }
     var ea = SIN_INV ? '' : errAvance(p); if (ea) return ea;
