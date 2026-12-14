@@ -1452,6 +1452,7 @@ var CTO = (function(){
       cambioCto: ctoT.si ? CTO.leer() : null
     };
   }
+  var SIN_INV = true;   // true = Tareas no se valida ni cambia el inventario (modo pruebas)
   function validar(p){
     var e = errTurno(p); if (e) return e;
     if (!p.clase) return 'Diga si hubo DOWN.';
@@ -1502,16 +1503,17 @@ var CTO = (function(){
     var comps = p.agregados.concat(p.retirados);
     for (var j = 0; j < comps.length; j++){ var ef = errFormato(comps[j].elemento, comps[j].numero); if (ef) return ef; }
     if (p.agregados.length && !p.circuito) return 'Para instalar cables, cajas o torres escriba el circuito.';
-    var ceq = cambiosEquipoT();
+    // Pruebas: mientras el inventario no esté listo no se valida contra él (circuito, cajas, CTO, avance, cables sin caja)
+    var ceq = SIN_INV ? [] : cambiosEquipoT();
     for (var q = 0; q < ceq.length; q++){
       if (!ceq[q].sin && !ceq[q].destino) return 'El circuito ' + ceq[q].origen + ' alimenta a ' + ceq[q].equipo + '. Antes de retirarlo todo, diga a qué circuito pasó el equipo (o toque "Quedó sin alimentación").';
       if (ceq[q].destino === ceq[q].origen) return ceq[q].equipo + ': el circuito nuevo no puede ser el mismo que retira.';
     }
     if (p.retirados.length && !p.destinoRetiro) return 'Escriba a qué patio llevó lo retirado.';
     var ec = errComp(); if (ec) return ec;
-    if (ctoT.si){ var ect = CTO.error(); if (ect) return 'Cambio de CTO: ' + ect; }
-    var ea = errAvance(p); if (ea) return ea;
-    for (var h = 0; h < (p.huerfanos || []).length; h++){
+    if (!SIN_INV && ctoT.si){ var ect = CTO.error(); if (ect) return 'Cambio de CTO: ' + ect; }
+    var ea = SIN_INV ? '' : errAvance(p); if (ea) return ea;
+    for (var h = 0; h < (SIN_INV ? 0 : (p.huerfanos || []).length); h++){
       var x = p.huerfanos[h];
       if (!x.accion) return 'Diga qué pasa con el cable ' + x.numero + ' que queda sin caja.';
       if (!x.destino) return 'Escriba ' + (x.accion === 'ACOPIO' ? 'a qué patio' : 'a qué circuito') + ' va el cable ' + x.numero + '.';
