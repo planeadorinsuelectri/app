@@ -468,7 +468,8 @@
     ['Falla: componente','TAX_COMPONENTE'],['Falla: número','TAX_NUMERO'],['Falla: rol del cable','TAX_ROL'],['Falla: elemento','TAX_ELEMENTO'],
     ['Falla: posición','TAX_POSICION'],['Falla: modo','TAX_MODO'],['Falla: mecanismo','TAX_MECANISMO'],['Falla: causa','TAX_CAUSA'],
     ['Falla: detección','TAX_DETECCION'],['Falla: actividad','TAX_ACTIVIDAD'],['Falla: impacto','TAX_IMPACTO'],
-    ['Justificaciones','JUSTIFICACIONES'],['Línea de tiempo','LINEA_TIEMPO'],['Cambio de plan','CAMBIO_PLAN'],['Descripción cambio de plan','DESC_CAMBIO_PLAN'],
+    ['Falla: cuándo se detectó','MOMENTO_DETECCION'],['Otras fallas','OTRAS_FALLAS'],
+    ['Justificaciones','JUSTIFICACIONES'],['Demoras: horas','JUST_HORAS'],['Demoras: minutos','JUST_MINUTOS'],['Demoras: observación','JUST_OBS'],['Línea de tiempo','LINEA_TIEMPO'],['Cambio de plan','CAMBIO_PLAN'],['Descripción cambio de plan','DESC_CAMBIO_PLAN'],
     ['Minutos cambio de plan','MIN_CAMBIO_PLAN'],['Cable cola','CABLE_COLA'],['Inspección cable cola','INSPECCION_COLA'],['Descripción','DESCRIPCION'],
     ['Componentes instalados','COMP_AGREGADOS'],['Componentes retirados','COMP_RETIRADOS'],['Producción (h)','PRODUCCION_H'],['Clima (h)','CLIMA_H'],
     ['Desplazamiento (h)','DESPLAZAMIENTO_H'],['Espera (h)','ESPERA_H'],['Revisión','REVISION'],['Revisado por','REVISADO_POR'],['Fecha revisión','FECHA_REVISION'],
@@ -500,9 +501,35 @@
       });
     }));
     var ws = XLSX.utils.aoa_to_sheet(filas);
-    ws['!cols'] = EXCEL.map(function(c){ return { wch: /DESCRIPCION|LINEA_TIEMPO|INSPECCION|NOTA|JUSTIF|COMP_/.test(c[1]) ? 50 : 16 }; });
+    ws['!cols'] = EXCEL.map(function(c){ return { wch: /DESCRIPCION|LINEA_TIEMPO|INSPECCION|NOTA|JUSTIF|JUST_|OTRAS|COMP_/.test(c[1]) ? 50 : 16 }; });
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length - 1, c: EXCEL.length - 1 } }) };
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Tareas');
+    /* una fila por demora, con fecha y hora de inicio y fin, para pasar a PeopleSoft */
+    var dem = [['ID tarea','Fecha turno','Turno','PIT / mina','Equipo','Tipo de trabajo','Demora','Fecha inicio','Hora inicio','Fecha fin','Hora fin','Minutos','Observación']];
+    var fechaH = function(f, turno, h){
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || '')); if (!m) return String(f || '');
+      if (turno !== 'Noche' || +String(h).slice(0, 2) >= 12) return m[0];
+      var d = new Date(+m[1], +m[2] - 1, +m[3] + 1);
+      return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    };
+    var minH = function(a, b, turno){
+      var f = function(h){ var x = /^(\d{1,2}):(\d{2})/.exec(h || ''); if (!x) return null; var n = +x[1] * 60 + +x[2]; return turno === 'Noche' && n < 720 ? n + 1440 : n; };
+      var x = f(a), y = f(b); return x == null || y == null ? '' : y - x;
+    };
+    v.forEach(function(t){
+      var obs = {};
+      String(t.JUST_OBS || '').split(' | ').forEach(function(s){ var k = s.indexOf(': '); if (k > 0) obs[s.slice(0, k)] = s.slice(k + 2); });
+      String(t.JUST_HORAS || '').split(' | ').filter(Boolean).forEach(function(s){
+        var k = s.lastIndexOf('='); if (k < 0) return;
+        var j = s.slice(0, k), hh = s.slice(k + 1).split('-');
+        dem.push([t.ID, t.FECHA_TURNO, t.TURNO, t.AREA, t.EQUIPO, t.TIPO_TRABAJO, j, fechaH(t.FECHA_TURNO, t.TURNO, hh[0]), hh[0],
+          fechaH(t.FECHA_TURNO, t.TURNO, hh[1]), hh[1], minH(hh[0], hh[1], t.TURNO), obs[j] || '']);
+      });
+    });
+    var wsd = XLSX.utils.aoa_to_sheet(dem);
+    wsd['!cols'] = dem[0].map(function(h){ return { wch: h === 'Observación' ? 50 : h === 'Demora' || h === 'Tipo de trabajo' ? 28 : 14 }; });
+    if (dem.length > 1) wsd['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: dem.length - 1, c: dem[0].length - 1 } }) };
+    XLSX.utils.book_append_sheet(wb, wsd, 'Demoras PeopleSoft');
     XLSX.writeFile(wb, 'Tareas_' + ($('fArea').value || 'todas').replace(/\s+/g, '') + '_' + $('fDesde').value + '_a_' + $('fHasta').value + '.xlsx');
   };
 

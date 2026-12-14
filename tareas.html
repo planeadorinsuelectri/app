@@ -106,7 +106,11 @@
   .sub h3{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
   .sub h3 b,.card h2 b.n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#111;font-size:12px;letter-spacing:0;margin-right:6px}
   .hora input.malo{border-color:var(--err);outline:2px solid var(--err)}
-  .jmo{margin:0 0 8px}
+  .jmo{margin:6px 0 0}
+  .jmb{padding:8px 0;border-top:1px solid var(--ln)}
+  .jmt{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:4px}
+  .jmt span{color:var(--mut)}
+  .jml{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
   #danosLista .item{border-top:none;border-bottom:1px solid var(--ln)}
   .send{position:fixed;left:0;right:0;bottom:0;padding:12px;background:var(--card);border-top:1px solid var(--ln)}
   .send button{display:block;width:100%;max-width:560px;margin:0 auto;min-height:56px;border:none;border-radius:12px;
@@ -273,6 +277,8 @@
             <select id="taxModo"></select>
             <p class="ayuda" id="ayModo"></p>
           </div>
+          <label>¿Cuándo se detectó el daño?</label>
+          <div class="seg" id="taxMom"><button type="button" data-v="Al energizar">Al energizar</button><button type="button" data-v="Inspección antes de energizar">Inspección antes de energizar</button><button type="button" data-v="Durante la maniobra">Durante la maniobra</button><button type="button" data-v="Reportado por operación">Reportado por operación</button></div>
           <div class="add"><button type="button" id="btnOtroDano">+ Otro daño</button></div>
           <p class="ayuda">Si hubo más de un elemento dañado, toque "+ Otro daño" y llene el siguiente.</p>
         </div>
@@ -301,7 +307,7 @@
       <label style="margin-top:0">Justificación <span class="mut">(puede marcar varias)</span></label>
       <div class="chips" id="justificaciones"></div>
       <div id="bxJustMin" class="hidden">
-        <label>Minutos y observación de cada demora <span class="mut">(cuánto tiempo del DOWN se fue en cada una y por qué)</span></label>
+        <label>Hora de inicio, hora de fin y observación de cada demora <span class="mut">(dentro del tiempo DOWN; los minutos se calculan solos)</span></label>
         <div id="justMin"></div>
         <p class="ayuda" id="ayJustMin" style="margin-top:4px"></p>
       </div>
@@ -777,6 +783,7 @@ var CTO = (function(){
   seg('cambioPlan', 'cambioPlan', function(){ $('bxCambio').classList.toggle('hidden', st.cambioPlan !== 'Si'); });
   seg('cableCola', 'cableCola', function(){ $('bxCola').classList.toggle('hidden', st.cableCola !== 'Si'); });
   seg('encFalla', 'encFalla', pintarTipo);
+  seg('taxMom', 'taxMom');
 
   function chips(id, arr){
     $(id).innerHTML = (arr || []).map(function(v){ return '<button type="button" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('');
@@ -803,15 +810,52 @@ var CTO = (function(){
     Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-o]'), function(i){ o[i.dataset.o] = i.value.trim(); });
     return o;
   }
+  function leerJustHoras(){
+    var o = {};
+    Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-hi],input[data-hf]'), function(i){
+      var ini = i.dataset.hi != null, j = ini ? i.dataset.hi : i.dataset.hf;
+      o[j] = o[j] || { ini: '', fin: '' }; o[j][ini ? 'ini' : 'fin'] = i.value;
+    });
+    return o;
+  }
   function pintarJustMin(){
-    var sel = chipsSel('justificaciones'), prev = leerJustMin(), prevO = leerJustObs();
+    var sel = chipsSel('justificaciones'), prevH = leerJustHoras(), prevO = leerJustObs();
     $('bxJustMin').classList.toggle('hidden', !sel.length);
     $('justMin').innerHTML = sel.map(function(j){
-      return '<div class="jm"><span>' + esc(j) + '</span><input data-j="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(prev[j] || '') + '"></div>' +
-        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación de esta demora (obligatoria)" value="' + esc(prevO[j] || '') + '">';
+      var h = prevH[j] || {};
+      return '<div class="jmb"><div class="jmt"><b>' + esc(j) + '</b><span data-m="' + esc(j) + '"></span></div>' +
+        '<div class="row2"><div><span class="jml">Inicio</span><input type="time" data-hi="' + esc(j) + '" value="' + esc(h.ini || '') + '"></div>' +
+        '<div><span class="jml">Fin</span><input type="time" data-hf="' + esc(j) + '" value="' + esc(h.fin || '') + '"></div></div>' +
+        '<input type="hidden" data-j="' + esc(j) + '" value="">' +
+        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación de esta demora (obligatoria)" value="' + esc(prevO[j] || '') + '"></div>';
     }).join('');
+    actJustMin();
+  }
+  /* minutos de cada demora = fin - inicio (turno de noche igual que las demás horas) */
+  function actJustMin(){
+    var h = leerJustHoras();
+    Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-j]'), function(i){
+      var j = i.dataset.j, x = h[j] || {}, a = absMin(x.ini), b = absMin(x.fin), m = $('justMin').querySelector('span[data-m="' + j.replace(/"/g, '\\"') + '"]');
+      var ok = a != null && b != null && b >= a;
+      i.value = ok ? String(b - a) : '';
+      if (m){ m.textContent = ok ? (b - a) + ' min' : (a != null && b != null ? 'el fin quedó antes del inicio' : ''); m.style.color = ok ? '' : 'var(--err)'; }
+    });
     sumaJustMin();
   }
+  $('justMin').addEventListener('change', actJustMin);
+  $('justMin').addEventListener('input', function(ev){ if (ev.target.type === 'time') actJustMin(); });
+  function errJustHoras(){
+    var h = leerJustHoras(), sel = chipsSel('justificaciones'), d0 = absMin($('hDesen').value), d1 = absMin($('hEntrega').value);
+    for (var i = 0; i < sel.length; i++){
+      var j = sel[i], x = h[j] || {}, a = absMin(x.ini), b = absMin(x.fin);
+      if (a == null || b == null) return 'Escriba la hora de inicio y de fin de la demora "' + j + '".';
+      if (b < a) return 'Demora "' + j + '": la hora de fin quedó antes del inicio.';
+      if (d0 != null && a < d0) return 'Demora "' + j + '": empieza antes de la desenergización (' + $('hDesen').value + ').';
+      if (d1 != null && b > d1) return 'Demora "' + j + '": termina después de la entrega a producción (' + $('hEntrega').value + ').';
+    }
+    return '';
+  }
+
   function sumaJustMin(){
     var o = leerJustMin(), s = 0, d = st.clase === 'DOWN' ? dur('hDesen', 'hEntrega') : null;
     Object.keys(o).forEach(function(k){ if (/^\d+$/.test(o[k])) s += +o[k]; });
@@ -966,7 +1010,8 @@ var CTO = (function(){
     if (!pideFalla() || !(L && L.tax) || !st.taxComp) return null;
     var txt = !$('taxPosTxt').classList.contains('hidden');
     return { comp: st.taxComp, num: $('taxNum').value.trim().toUpperCase(), rol: $('taxRol').value, elem: $('taxElem').value,
-      pos: st.taxComp === 'OTRO' ? '' : (txt ? $('taxPosTxt').value.trim() : $('taxPos').value), modo: st.taxComp === 'OTRO' ? '' : $('taxModo').value };
+      pos: st.taxComp === 'OTRO' ? '' : (txt ? $('taxPosTxt').value.trim() : $('taxPos').value), modo: st.taxComp === 'OTRO' ? '' : $('taxModo').value,
+      mom: st.taxMom || '' };
   }
   /* varios daños: los ya agregados quedan en st.danos; el del formulario es el que se está llenando */
   st.danos = [];
@@ -976,12 +1021,13 @@ var CTO = (function(){
     if (!t.elem) return t.comp === 'OTRO' ? 'Elija qué falló.' : 'Elija el elemento que falló.';
     if (t.comp !== 'OTRO' && !t.modo) return 'Elija el modo de falla.';
     if (conPos && t.comp !== 'OTRO' && !$('bxTaxPos').classList.contains('hidden') && !t.pos) return 'Elija la posición (' + $('lbTaxPos').textContent + ').';
+    if (!t.mom) return 'Diga cuándo se detectó el daño (al energizar, en inspección…).';
     return '';
   }
   function txtDano(t){
     var C = (L && L.tax && L.tax.componentes) || {};
     return (t.comp === 'OTRO' ? 'Otro' : String(C[t.comp] || t.comp).split(' ')[0]) + (t.num ? ' ' + t.num : '') + ' · ' + t.elem +
-      (t.pos ? ' (' + t.pos + ')' : '') + (t.modo ? ' · ' + t.modo : '');
+      (t.pos ? ' (' + t.pos + ')' : '') + (t.modo ? ' · ' + t.modo : '') + (t.mom ? ' · ' + t.mom : '');
   }
   function pintarDanos(){
     $('danosLista').innerHTML = st.danos.map(function(t, i){
@@ -992,6 +1038,7 @@ var CTO = (function(){
   }
   function limpiarTaxForm(){
     st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('taxRol').value = ''; $('ayRol').textContent = '';
+    st.taxMom = ''; marcar('taxMom', '');
     $('bxTaxDet').classList.add('hidden');
   }
   function danosTodos(){
@@ -1013,6 +1060,7 @@ var CTO = (function(){
     var t = st.danos.splice(+b.dataset.ed, 1)[0];
     st.taxComp = t.comp; marcar('taxComp', t.comp); pintarTaxElem(t.elem);
     $('taxNum').value = t.num || ''; $('taxRol').value = t.rol || ''; pintarTaxModo(t.pos, t.modo);
+    st.taxMom = t.mom || ''; marcar('taxMom', st.taxMom);
     pintarDanos();
   });
 
@@ -1580,6 +1628,7 @@ var CTO = (function(){
       justificaciones: st.clase === 'DOWN' ? chipsSel('justificaciones') : [],
       justMin: st.clase === 'DOWN' ? leerJustMin() : {},
       justObs: st.clase === 'DOWN' ? leerJustObs() : {},
+      justHoras: st.clase === 'DOWN' ? leerJustHoras() : {},
       lineaTiempo: st.clase === 'DOWN' ? $('lineaTiempo').value.trim() : '',
       cambioPlan: st.clase === 'DOWN' ? st.cambioPlan : '', descCambio: $('descCambio').value.trim(), minCambio: $('minCambio').value.trim(),
       cableCola: st.cableCola, inspeccionCola: $('inspeccionCola').value.trim(),
@@ -1615,6 +1664,7 @@ var CTO = (function(){
     }
     if (!p.descripcion) return 'Escriba la descripción de la actividad.';
     if (down){
+      var ejh = errJustHoras(); if (ejh) return ejh;
       var sj = 0;
       for (var q = 0; q < p.justificaciones.length; q++){
         var vj = p.justMin[p.justificaciones[q]] || '';
@@ -1733,7 +1783,7 @@ var CTO = (function(){
       .forEach(function(id){ $(id).value = ''; });
     $('componente').value = ''; $('modo').value = '';
     st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('ayRol').textContent = ''; $('bxTaxDet').classList.add('hidden');
-    st.danos = []; pintarDanos();
+    st.danos = []; pintarDanos(); st.taxMom = ''; marcar('taxMom', '');
     st.fotos = []; pintarFotos();
     chipsMarcar('justificaciones', []); pintarJustMin();
     $('agregados').innerHTML = ''; $('retirados').innerHTML = '';
