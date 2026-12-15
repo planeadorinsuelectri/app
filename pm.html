@@ -101,6 +101,13 @@
     <div id="pend"></div>
   </section>
 
+  <section class="card hidden" id="cardUlt">
+    <h2>Últimos PM realizados</h2>
+    <div class="seg" id="ultMina" style="grid-template-columns:repeat(3,1fr)"><button type="button" data-v="" class="sel">Todas</button><button type="button" data-v="ED">El Descanso</button><button type="button" data-v="PBN">Pribbenow</button></div>
+    <p class="info" id="infoUlt" style="margin-top:6px"></p>
+    <div id="ult"></div>
+  </section>
+
   <section class="card hidden" id="cardEquipo">
     <h2>Equipo</h2>
     <p class="mut" style="margin:0">Reporta: <b id="lblUsuario"></b> <button type="button" class="lnk" id="btnSalir">salir</button></p>
@@ -368,7 +375,36 @@
     $('cardVer').classList.add('hidden');
     $('cardParte').scrollIntoView({ behavior: 'smooth' });
   }
+  /* ---------- últimos PM realizados (app + Excel), del más reciente al más viejo ---------- */
+  var K_ULT = 'pm_ultimos', ultN = 10;
+  function pintarUlt(r){
+    var mina = segVal($('ultMina'));
+    var pms = ((r && r.pms) || []).filter(function(p){ return !mina || p.mina === mina; });
+    $('ult').innerHTML = pms.length ? pms.slice(0, ultN).map(function(p){
+      var pdf = p.partes.filter(function(x){ return x.pdf; }).map(function(x){ return '<a href="' + esc(x.pdf) + '" target="_blank">PDF ' + esc((I && I.partes[x.parte]) || x.parte) + '</a>'; }).join(' · ');
+      return '<div class="fila" data-ver="' + esc(p.id) + '" style="cursor:pointer"><span><b>' + esc(p.equipo) + '</b> · ' + esc(fTxt(p.fecha)) +
+        ' <span class="mut">' + esc(p.mina === 'PBN' ? 'Pribbenow' : 'El Descanso') + '</span><br>' +
+        p.partes.map(function(x){ return '<span class="pill">' + esc((I && I.partes[x.parte]) || x.parte) + (x.revision === 'EXCEL' ? ' · Excel' : '') + '</span>'; }).join('') +
+        (pdf ? '<br><span style="font-size:13px">' + pdf + '</span>' : '') + '</span><span class="mut" style="flex:0 0 auto;font-size:20px">›</span></div>';
+    }).join('') + (pms.length > ultN ? '<div class="add"><button type="button" class="btn" id="btnUltMas">Ver más</button></div>' : '') : '<p class="mut">No hay PM registrados.</p>';
+  }
+  function cargarUlt(){
+    var c = ls(K_ULT); if (c) pintarUlt(c);
+    if (!gs() || !ses || !navigator.onLine){ $('infoUlt').textContent = c ? 'Sin señal: lista guardada la última vez.' : ''; return; }
+    $('infoUlt').textContent = 'Actualizando…';
+    gs().withSuccessHandler(function(r){
+      if (!r || !r.ok){ $('infoUlt').textContent = (r && r.error) || 'Error'; return; }
+      ls(K_ULT, r); $('infoUlt').textContent = 'Actualizado: ' + r.generado + '. Toque un PM para verlo.'; pintarUlt(r);
+    }).withFailureHandler(function(){ $('infoUlt').textContent = 'No se pudo actualizar.' + (c ? ' Se muestra lo guardado.' : ''); }).getUltimosPM(ses.usuario, ses.pin);
+  }
+  $('ultMina').addEventListener('click', function(ev){ var b = ev.target.closest('button'); if (!b) return; segSet($('ultMina'), b.dataset.v); ultN = 10; pintarUlt(ls(K_ULT)); });
+  $('ult').addEventListener('click', function(ev){
+    if (ev.target.closest('a')) return;
+    if (ev.target.id === 'btnUltMas'){ ultN += 20; pintarUlt(ls(K_ULT)); return; }
+    var v = ev.target.closest('[data-ver]'); if (v) verPM(v.dataset.ver);
+  });
   function cargarPendientes(){
+    if (ses) cargarUlt();
     if (!gs() || !ses || !navigator.onLine) return;
     gs().withSuccessHandler(function(r){
       st.revisa = !!(r && r.ok);
@@ -716,6 +752,7 @@
     var on = !!ses;
     $('cardIngreso').classList.toggle('hidden', on);
     $('cardEquipo').classList.toggle('hidden', !on);
+    $('cardUlt').classList.toggle('hidden', !on);
     if (!on){ st.revisa = false; $('cardPend').classList.add('hidden'); }
     if (!on){ st.idPm = ''; pintarFormulario(); $('sub').textContent = 'Ingrese con su usuario'; return; }
     $('lblUsuario').textContent = ses.usuario; $('sub').textContent = ses.usuario;
