@@ -127,6 +127,7 @@
   <section class="card hidden" id="cardParte">
     <h2>Parte del PM</h2>
     <p class="mut" style="margin:0" id="lblPm"></p>
+    <p style="margin:4px 0 0"><button type="button" class="lnk" id="btnDescBorr" style="padding:0">Descartar este PM</button></p>
     <div class="seg" id="parte" style="margin-top:8px"><button type="button" data-v="CIRCUITO">Circuito</button><button type="button" data-v="TORRES">Torres pasacables</button></div>
   </section>
 
@@ -715,11 +716,20 @@
 
   /* ---------- borrador (por si se cierra la app a mitad del PM) ---------- */
   var tBorr = null;
-  function guardarBorrador(){ clearTimeout(tBorr); tBorr = setTimeout(function(){ if (ses && st.equipo && st.idPm && st.parte && !st.corrige) ls(K_BORR, armar(false)); }, 600); }
+  function guardarBorrador(){ clearTimeout(tBorr); tBorr = setTimeout(function(){ if (ses && st.equipo && st.idPm && st.parte && !st.corrige) ls(K_BORR, Object.assign(armar(false), { guardado: Date.now() })); }, 600); }
+  /* descartar lo que se lleva del PM (borrador o corrección) */
+  $('btnDescBorr').onclick = function(){
+    if (!confirm(st.corrige ? '¿Cancelar la corrección? No se guarda nada.' : '¿Descartar lo que lleva de este PM? No se puede recuperar.')) return;
+    clearTimeout(tBorr); st.corrige = ''; $('btnEnviar').textContent = 'Enviar PM';
+    limpiar(); mostrar('ok', 'Se descartó el PM a medias.');
+  };
   document.addEventListener('input', function(ev){ if (ev.target.closest('main') && ev.target.id !== 'usuario' && ev.target.id !== 'pin') guardarBorrador(); });
   function cargarEnFormulario(p){
     $('equipo').value = p.equipo; st.equipo = p.equipo; st.mina = p.mina; st.idPm = p.idPm; st.eq = ls(K_EQ + p.equipo);
-    if (st.eq) pintarHistorial(st.eq, true);
+    if (st.eq) pintarHistorial(st.eq, !navigator.onLine);
+    if (gs() && navigator.onLine && ses) gs().withSuccessHandler(function(r){
+      if (r && r.ok && r.equipo === st.equipo){ ls(K_EQ + r.equipo, r); pintarHistorial(r, false); }
+    }).withFailureHandler(function(){}).getEquipoPM(ses.usuario, ses.pin, p.equipo);
     ['fecha','hIni','hFin','grupo','supervisor','obs'].forEach(function(id){ $(id).value = p[id] || ''; });
     ['tec1','tec2','tec3'].forEach(function(id, i){ $(id).value = (p.tecnicos || [])[i] || ''; });
     $('tramos').innerHTML = ''; $('torres').innerHTML = '';
@@ -762,7 +772,16 @@
     $('supervisor').value = $('supervisor').value || t.supervisor || '';
     ['tec1','tec2','tec3'].forEach(function(id, i){ $(id).value = $(id).value || (t.tecnicos || [])[i] || ''; });
     var b = ls(K_BORR);
-    if (b && I && b.usuario === ses.usuario){ cargarEnFormulario(b); mostrar('warn', 'Se recuperó el PM que tenía a medias.'); }
+    if (b && I && b.usuario === ses.usuario){
+      /* borrador de hace menos de 2 días: se abre solo; si es más viejo, se pregunta */
+      if (b.guardado && Date.now() - b.guardado < 2 * 864e5){ cargarEnFormulario(b); mostrar('warn', 'Se recuperó el PM a medias de ' + esc(b.equipo) + '. Si no lo va a enviar, toque "Descartar este PM".'); }
+      else {
+        mostrar('warn', 'Hay un PM a medias de ' + esc(b.equipo) + (b.fecha ? ' del ' + esc(fTxt(b.fecha)) : '') + ' sin enviar. ' +
+          '<button type="button" class="lnk" id="bAbrirBorr">Abrirlo</button> <button type="button" class="lnk" id="bDescBorr2">Descartarlo</button>');
+        $('bAbrirBorr').onclick = function(){ $('resultado').innerHTML = ''; cargarEnFormulario(b); $('cardParte').scrollIntoView({ behavior: 'smooth' }); };
+        $('bDescBorr2').onclick = function(){ if (!confirm('¿Descartar el PM a medias de ' + b.equipo + '? No se puede recuperar.')) return; ls(K_BORR, null); mostrar('ok', 'Se descartó el PM a medias.'); };
+      }
+    }
   }
   function salir(msg){ ses = null; ls(K_SES, null); mostrarSesion(); if (msg) mostrar('err', esc(msg)); }
   $('btnSalir').onclick = function(){ if ((ls(K_COLA) || []).length && !confirm('Hay PM sin enviar. ¿Salir?')) return; salir(); };
