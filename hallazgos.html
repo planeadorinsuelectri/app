@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hallazgos torres y cajas</title>
+<style>
+  :root{--fg:#111827;--mut:#6b7280;--bd:#e5e7eb;--card:#fff;--bg:#f3f4f6;--acc:#F28401;--acc2:#FDEBD3;--ok:#16a34a;--av:#d97706;--cr:#dc2626;--bl:#2563eb}
+  @media (prefers-color-scheme: dark){:root{--fg:#f3f4f6;--mut:#9ca3af;--bd:#374151;--card:#1f2937;--bg:#111827;--acc2:#3a2a0a}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:900px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+  h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+  button,select,input,textarea{font:inherit;color:var(--fg)}
+  button{font-weight:600;border-radius:10px;padding:10px 14px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#111}
+  select,input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+  textarea{min-height:70px;resize:vertical}
+  label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+  .mut{color:var(--mut);font-size:13px}
+  .msg{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+  .msg.err{background:#fee2e2;color:#991b1b} .msg.ok{background:#dcfce7;color:#166534} .msg.inf{background:var(--acc2);color:#92400e}
+  .fil{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .fil>div{min-width:0}
+  @media (max-width:640px){.fil{grid-template-columns:1fr 1fr}}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .kpi div{background:var(--bg);border-radius:10px;padding:8px 10px;cursor:pointer;border:2px solid transparent}
+  .kpi div.sel{border-color:var(--acc)}
+  .kpi b{display:block;font-size:20px}
+  .kpi span{font-size:12px;color:var(--mut)}
+  .acc{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .acc button{flex:1}
+  .h{padding:10px 0;border-top:1px solid var(--bd);cursor:pointer}
+  .h:first-child{border-top:0}
+  .h .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .h .el{font-weight:700}
+  .h .det{font-size:13px;margin-top:3px}
+  .h .meta{font-size:12px;color:var(--mut);margin-top:3px}
+  .chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap;border:1px solid}
+  .e-PENDIENTE{color:var(--cr);border-color:var(--cr)} .e-PROGRAMADO{color:var(--bl);border-color:var(--bl)} .e-CORREGIDO{color:var(--ok);border-color:var(--ok)}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--bg);border:1px solid var(--bd);margin-right:4px}
+  .re{color:var(--cr);font-weight:700}
+  dialog{border:none;border-radius:14px;padding:0;max-width:520px;width:calc(100% - 24px);background:var(--card);color:var(--fg)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  .dlg{padding:16px}
+  .dlg h3{margin:0 0 4px;font-size:16px}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .seg button{padding:10px 6px}
+  .seg button.sel{background:var(--acc);border-color:var(--acc);color:#111}
+  .org{font-size:13px;padding:4px 0;border-top:1px dashed var(--bd)}
+  .org:first-child{border-top:0}
+  .hidden{display:none!important}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f2937">
+<link rel="apple-touch-icon" href="icono-192.png">
+</head>
+<body>
+<main>
+  <div id="msg"></div>
+  <section class="card">
+    <h2>Hallazgos de torres y cajas</h2>
+    <p class="mut" style="margin:0">Salen solos de los PM (ítems NO OK sin reparar) y de las inspecciones de cajas y torres (ítems en REPORTE). Supervisor y planeador los marcan como programados o corregidos.</p>
+    <div class="fil" style="margin-top:10px">
+      <div><label for="fMina" style="margin-top:0">Mina</label><select id="fMina"><option value="">Todas</option><option value="ED">El Descanso</option><option value="PBN">Pribbenow</option></select></div>
+      <div><label for="fTipo" style="margin-top:0">Tipo</label><select id="fTipo"><option value="">Torres y cajas</option><option value="TORRE">Torres</option><option value="CAJA">Cajas</option></select></div>
+      <div><label for="fEstado" style="margin-top:0">Estado</label><select id="fEstado"><option value="ABIERTOS">Abiertos</option><option value="PENDIENTE">Pendientes</option><option value="PROGRAMADO">Programados</option><option value="CORREGIDO">Corregidos</option><option value="">Todos</option></select></div>
+      <div><label for="fTxt" style="margin-top:0">Buscar</label><input id="fTxt" placeholder="Torre, caja, pala, ítem…" autocomplete="off"></div>
+    </div>
+    <div class="kpi" id="kpi"></div>
+    <div class="acc"><button type="button" id="btnAct">Actualizar</button><button type="button" class="pri" id="btnExcel">Descargar Excel</button></div>
+    <p class="mut" id="info" style="margin:8px 0 0"></p>
+  </section>
+  <section class="card"><div id="lista"><p class="mut">Cargando…</p></div><div id="mas"></div></section>
+</main>
+
+<dialog id="dlg"><div class="dlg">
+  <h3 id="dTit"></h3>
+  <div class="mut" id="dSub"></div>
+  <div id="dDet" style="font-size:14px;margin-top:8px"></div>
+  <div id="dOrg" style="margin-top:8px"></div>
+  <div id="dForm">
+    <label>Estado</label>
+    <div class="seg" id="dEstado"><button type="button" data-v="PENDIENTE">Pendiente</button><button type="button" data-v="PROGRAMADO">Programado</button><button type="button" data-v="CORREGIDO">Corregido</button></div>
+    <label for="dResp">Responsable</label><input id="dResp" list="dlSup" autocomplete="off">
+    <label for="dComp">Fecha compromiso</label><input id="dComp" type="date">
+    <label for="dNota">Nota <span class="mut" style="font-weight:400">(qué se hizo, material, etc.)</span></label><textarea id="dNota"></textarea>
+  </div>
+  <p class="mut" id="dAct" style="margin:8px 0 0"></p>
+  <div class="acc"><button type="button" id="dCerrar">Cerrar</button><button type="button" class="pri" id="dGuardar">Guardar</button></div>
+</div></dialog>
+<datalist id="dlSup"></datalist>
+
+<script src="shim.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+  var A = window.appSesion, S = A && A.leer();
+  var K = 'hall_datos', D = null, N = 40, actual = null, estSel = '';
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function msg(tipo, t){ $('msg').innerHTML = t ? '<div class="msg ' + tipo + '">' + t + '</div>' : ''; if (t) window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function fec(d){ var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/); return m ? Number(m[3]) + '/' + Number(m[2]) + '/' + m[1] + m[4] : (d || ''); }
+  function ls(k, v){ try{ if (v === undefined){ var x = localStorage.getItem(k); return x ? JSON.parse(x) : null; } localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
+  function dias(f){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ''); if (!m) return ''; return Math.max(0, Math.round((Date.now() - new Date(+m[1], +m[2] - 1, +m[3]).getTime()) / 864e5)); }
+  function mina(m){ return m === 'PBN' ? 'Pribbenow' : 'El Descanso'; }
+  function nombreEstado(e){ return { PENDIENTE: 'Pendiente', PROGRAMADO: 'Programado', CORREGIDO: 'Corregido' }[e] || e; }
+
+  function filtrados(sinEstado){
+    var m = $('fMina').value, t = $('fTipo').value, e = $('fEstado').value, q = $('fTxt').value.trim().toUpperCase();
+    return ((D && D.lista) || []).filter(function(h){
+      if (m && h.mina !== m) return false;
+      if (t && h.tipo !== t) return false;
+      if (!sinEstado){
+        if (e === 'ABIERTOS' && h.estado === 'CORREGIDO') return false;
+        if (e && e !== 'ABIERTOS' && h.estado !== e) return false;
+      }
+      if (q && (h.elemento + ' ' + h.item + ' ' + h.ubicacion + ' ' + h.det + ' ' + h.responsable + ' ' + h.nota).toUpperCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function pintar(){
+    if (!D) return;
+    var base = filtrados(true), c = { ABIERTOS: 0, PENDIENTE: 0, PROGRAMADO: 0, CORREGIDO: 0 };
+    base.forEach(function(h){ c[h.estado]++; if (h.estado !== 'CORREGIDO') c.ABIERTOS++; });
+    var e = $('fEstado').value;
+    $('kpi').innerHTML = [['ABIERTOS', 'Abiertos'], ['PENDIENTE', 'Pendientes'], ['PROGRAMADO', 'Programados'], ['CORREGIDO', 'Corregidos']].map(function(k){
+      return '<div data-e="' + k[0] + '" class="' + (e === k[0] ? 'sel' : '') + '"><b>' + c[k[0]] + '</b><span>' + k[1] + '</span></div>'; }).join('');
+    var v = filtrados(false);
+    $('lista').innerHTML = v.length ? v.slice(0, N).map(function(h){
+      var i = D.lista.indexOf(h);
+      return '<div class="h" data-i="' + i + '"><div class="t"><div><span class="tag">' + (h.tipo === 'TORRE' ? 'Torre' : 'Caja') + '</span><span class="el">' + esc(h.elemento) + '</span> · ' + esc(h.item) + '</div>' +
+        '<span class="chip e-' + h.estado + '">' + nombreEstado(h.estado) + '</span></div>' +
+        (h.det ? '<div class="det">' + esc(h.det) + '</div>' : '') +
+        '<div class="meta">' + esc(mina(h.mina)) + (h.ubicacion ? ' · ' + esc(h.ubicacion) : '') + ' · visto ' + (h.veces > 1 ? h.veces + ' veces, ' : '') + 'último ' + esc(fec(h.ultima)) +
+        (h.estado !== 'CORREGIDO' ? ' · abierto hace ' + dias(h.primera) + ' días' : '') +
+        (h.reaparecio ? ' · <span class="re">volvió a salir después de cerrado</span>' : '') +
+        (h.responsable ? ' · Resp: ' + esc(h.responsable) : '') + (h.compromiso ? ' · Compromiso ' + esc(fec(h.compromiso)) : '') + '</div></div>';
+    }).join('') : '<p class="mut">No hay hallazgos con estos filtros.</p>';
+    $('mas').innerHTML = v.length > N ? '<div class="acc"><button type="button" id="btnMas">Ver más (' + (v.length - N) + ')</button></div>' : '';
+  }
+  function cargar(){
+    var c = ls(K); if (c && !D){ D = c; pintar(); }
+    if (!A || !S){ msg('err', 'Ingrese primero a la aplicación.'); return; }
+    $('info').textContent = 'Actualizando…'; $('btnAct').disabled = true;
+    A.llamar('getHallazgos', [S.usuario, S.pin], function(r){
+      $('btnAct').disabled = false;
+      if (!r || !r.ok){ $('info').textContent = ''; msg('err', esc((r && r.error) || 'No se pudo consultar.')); return; }
+      D = r; ls(K, r); msg('', '');
+      $('dlSup').innerHTML = (r.supervisores || []).map(function(s){ return '<option value="' + esc(s) + '">'; }).join('');
+      $('info').textContent = 'Actualizado: ' + r.generado + ' · desde ' + fec(r.desde) + (r.edita ? '' : ' · solo consulta');
+      pintar();
+    }, function(){ $('btnAct').disabled = false; $('info').textContent = D ? 'Sin conexión: se muestra lo guardado.' : 'No se pudo conectar.'; });
+  }
+
+  function abrir(h){
+    actual = h; estSel = h.estado;
+    $('dTit').textContent = (h.tipo === 'TORRE' ? 'Torre ' : 'Caja ') + h.elemento + ' · ' + h.item;
+    $('dSub').textContent = mina(h.mina) + (h.ubicacion ? ' · ' + h.ubicacion : '') + ' · primera vez ' + fec(h.primera) + ' · última ' + fec(h.ultima);
+    $('dDet').innerHTML = h.det ? '<b>Observación:</b> ' + esc(h.det) : '';
+    $('dOrg').innerHTML = '<div class="mut" style="font-weight:600">Dónde salió</div>' + h.origenes.map(function(o){
+      return '<div class="org">' + esc(fec(o.fecha)) + ' · ' + esc(o.fuente) + (o.url ? ' · <a href="' + esc(o.url) + '" target="_blank">PDF</a>' : '') + '</div>'; }).join('');
+    marcar(); $('dResp').value = h.responsable || ''; $('dComp').value = h.compromiso || ''; $('dNota').value = h.nota || '';
+    var ed = !!(D && D.edita);
+    ['dResp', 'dComp', 'dNota'].forEach(function(id){ $(id).disabled = !ed; });
+    Array.prototype.forEach.call($('dEstado').children, function(b){ b.disabled = !ed; });
+    $('dGuardar').classList.toggle('hidden', !ed);
+    $('dAct').textContent = (h.actualizado ? 'Última actualización: ' + h.actualizado + ' por ' + h.actPor : 'Sin seguimiento todavía.') + (h.cierre ? ' · Cerrado ' + h.cierre : '');
+    $('dlg').showModal();
+  }
+  function marcar(){ Array.prototype.forEach.call($('dEstado').children, function(b){ b.classList.toggle('sel', b.dataset.v === estSel); }); }
+  $('dEstado').addEventListener('click', function(ev){ var b = ev.target.closest('button'); if (b && !b.disabled){ estSel = b.dataset.v; marcar(); } });
+  $('dCerrar').onclick = function(){ $('dlg').close(); };
+  $('dGuardar').onclick = function(){
+    var h = actual; if (!h) return;
+    $('dGuardar').disabled = true;
+    A.llamar('guardarHallazgo', [S.usuario, S.pin, { clave: h.clave, estado: estSel, responsable: $('dResp').value.trim(), compromiso: $('dComp').value, nota: $('dNota').value.trim() }], function(r){
+      $('dGuardar').disabled = false;
+      if (!r || !r.ok){ msg('err', esc((r && r.error) || 'No se guardó.')); $('dlg').close(); return; }
+      Object.keys(r.gestion).forEach(function(k){ h[k] = r.gestion[k]; }); h.reaparecio = false;
+      ls(K, D); $('dlg').close(); pintar(); msg('ok', 'Guardado: ' + esc((h.tipo === 'TORRE' ? 'torre ' : 'caja ') + h.elemento) + ' quedó ' + nombreEstado(h.estado).toLowerCase() + '.');
+    }, function(){ $('dGuardar').disabled = false; msg('err', 'No se pudo guardar. Revise la señal.'); $('dlg').close(); });
+  };
+
+  $('lista').addEventListener('click', function(ev){ var d = ev.target.closest('[data-i]'); if (d) abrir(D.lista[+d.dataset.i]); });
+  $('mas').addEventListener('click', function(ev){ if (ev.target.id === 'btnMas'){ N += 40; pintar(); } });
+  $('kpi').addEventListener('click', function(ev){ var d = ev.target.closest('[data-e]'); if (d){ $('fEstado').value = d.dataset.e; N = 40; pintar(); } });
+  ['fMina', 'fTipo', 'fEstado'].forEach(function(id){ $(id).addEventListener('change', function(){ N = 40; pintar(); }); });
+  $('fTxt').addEventListener('input', function(){ N = 40; pintar(); });
+  $('btnAct').onclick = cargar;
+
+  $('btnExcel').onclick = function(){
+    if (typeof XLSX === 'undefined'){ msg('err', 'No se pudo cargar la herramienta de Excel. Revise la conexión y vuelva a abrir.'); return; }
+    var v = filtrados(false);
+    if (!v.length){ msg('err', 'No hay hallazgos para descargar con estos filtros.'); return; }
+    var filas = [['Tipo', 'Torre / caja', 'Ítem', 'Observación', 'Mina', 'Ubicación', 'Primera vez', 'Última vez', 'Veces', 'Días abierto', 'Estado', 'Responsable', 'Fecha compromiso', 'Nota', 'Cerrado', 'Origen (último)', 'Volvió a salir']]
+      .concat(v.map(function(h){
+        return [h.tipo === 'TORRE' ? 'Torre' : 'Caja', h.elemento, h.item, h.det, mina(h.mina), h.ubicacion, h.primera, h.ultima, h.veces,
+          h.estado === 'CORREGIDO' ? '' : dias(h.primera), nombreEstado(h.estado), h.responsable, h.compromiso, h.nota, h.cierre, (h.origenes[0] || {}).fuente || '', h.reaparecio ? 'SI' : ''];
+      }));
+    var ws = XLSX.utils.aoa_to_sheet(filas);
+    ws['!cols'] = filas[0].map(function(t){ return { wch: /Observación|Nota|Ubicación/.test(t) ? 45 : /Ítem|Origen/.test(t) ? 30 : 13 }; });
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length - 1, c: filas[0].length - 1 } }) };
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hallazgos');
+    var d = new Date(), f = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    XLSX.writeFile(wb, 'Hallazgos_torres_cajas_' + ($('fMina').value || 'todas') + '_' + f + '.xlsx');
+  };
+
+  cargar();
+})();
+</script>
+</body>
+</html>
