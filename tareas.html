@@ -313,7 +313,8 @@
       <div class="chips" id="justificaciones"></div>
       <p class="ayuda" style="margin-top:4px">CAMBIO DE PLAN: solo cuando el supervisor de producción cambió la actividad con la pala ya desenergizada.</p>
       <div id="bxJustMin" class="hidden">
-        <label>Hora de inicio, hora de fin y observación de cada demora <span class="mut">(dentro del tiempo DOWN; los minutos se calculan solos)</span></label>
+        <label>Minutos y observación de cada demora</label>
+        <p class="ayuda" style="margin-top:0">Recuerde que un tiempo de demora es aquel en el que usted tiene que detener su tarea para esperar.</p>
         <div id="justMin"></div>
         <p class="ayuda" id="ayJustMin" style="margin-top:4px"></p>
       </div>
@@ -825,51 +826,18 @@ var CTO = (function(){
     if (i >= 0){ JCP = arr[i]; arr.splice(i, 1); }
     return [JCP].concat(arr);
   }
-  function leerJustHoras(){
-    var o = {};
-    Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-hi],input[data-hf]'), function(i){
-      var ini = i.dataset.hi != null, j = ini ? i.dataset.hi : i.dataset.hf;
-      o[j] = o[j] || { ini: '', fin: '' }; o[j][ini ? 'ini' : 'fin'] = i.value;
-    });
-    return o;
-  }
+  function leerJustHoras(){ return {}; }   // las demoras ya no llevan horas, solo minutos
   function pintarJustMin(){
-    var sel = chipsSel('justificaciones'), prevH = leerJustHoras(), prevO = leerJustObs();
+    var sel = chipsSel('justificaciones'), prev = leerJustMin(), prevO = leerJustObs();
     $('bxJustMin').classList.toggle('hidden', !sel.length);
     $('justMin').innerHTML = sel.map(function(j){
-      var h = prevH[j] || {};
-      return '<div class="jmb"><div class="jmt"><b>' + esc(j) + '</b><span data-m="' + esc(j) + '"></span></div>' +
-        '<div class="row2"><div><span class="jml">Inicio</span><input type="time" data-hi="' + esc(j) + '" value="' + esc(h.ini || '') + '"></div>' +
-        '<div><span class="jml">Fin</span><input type="time" data-hf="' + esc(j) + '" value="' + esc(h.fin || '') + '"></div></div>' +
-        '<input type="hidden" data-j="' + esc(j) + '" value="">' +
+      return '<div class="jmb"><div class="jm" style="border-top:0;padding:0"><span><b>' + esc(j) + '</b></span><input data-j="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(prev[j] || '') + '"></div>' +
         '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación de esta demora (obligatoria)" value="' + esc(prevO[j] || '') + '"></div>';
     }).join('');
-    actJustMin();
-  }
-  /* minutos de cada demora = fin - inicio (turno de noche igual que las demás horas) */
-  function actJustMin(){
-    var h = leerJustHoras();
-    Array.prototype.forEach.call($('justMin').querySelectorAll('input[data-j]'), function(i){
-      var j = i.dataset.j, x = h[j] || {}, a = absMin(x.ini), b = absMin(x.fin), m = $('justMin').querySelector('span[data-m="' + j.replace(/"/g, '\\"') + '"]');
-      var ok = a != null && b != null && b >= a;
-      i.value = ok ? String(b - a) : '';
-      if (m){ m.textContent = ok ? (b - a) + ' min' : (a != null && b != null ? 'el fin quedó antes del inicio' : ''); m.style.color = ok ? '' : 'var(--err)'; }
-    });
     sumaJustMin();
   }
-  $('justMin').addEventListener('change', actJustMin);
-  $('justMin').addEventListener('input', function(ev){ if (ev.target.type === 'time') actJustMin(); });
-  function errJustHoras(){
-    var h = leerJustHoras(), sel = chipsSel('justificaciones'), d0 = absMin($('hDesen').value), d1 = absMin($('hEntrega').value);
-    for (var i = 0; i < sel.length; i++){
-      var j = sel[i], x = h[j] || {}, a = absMin(x.ini), b = absMin(x.fin);
-      if (a == null || b == null) return 'Escriba la hora de inicio y de fin de la demora "' + j + '".';
-      if (b < a) return 'Demora "' + j + '": la hora de fin quedó antes del inicio.';
-      if (d0 != null && a < d0) return 'Demora "' + j + '": empieza antes de la desenergización (' + $('hDesen').value + ').';
-      if (d1 != null && b > d1) return 'Demora "' + j + '": termina después de la entrega a producción (' + $('hEntrega').value + ').';
-    }
-    return '';
-  }
+  function actJustMin(){ sumaJustMin(); }
+  function errJustHoras(){ return ''; }
 
   function sumaJustMin(){
     var o = leerJustMin(), s = 0, d = st.clase === 'DOWN' ? dur('hDesen', 'hEntrega') : null;
@@ -1694,7 +1662,7 @@ var CTO = (function(){
       justificaciones: st.clase === 'DOWN' ? chipsSel('justificaciones') : [],
       justMin: st.clase === 'DOWN' ? leerJustMin() : {},
       justObs: st.clase === 'DOWN' ? leerJustObs() : {},
-      justHoras: st.clase === 'DOWN' ? leerJustHoras() : {},
+      justHoras: null,
       lineaTiempo: st.clase === 'DOWN' ? $('lineaTiempo').value.trim() : '',
       cambioPlan: st.clase === 'DOWN' ? (chipsSel('justificaciones').indexOf(JCP) >= 0 ? 'Si' : 'No') : '',
       descCambio: st.clase === 'DOWN' ? (leerJustObs()[JCP] || '') : '', minCambio: st.clase === 'DOWN' ? (leerJustMin()[JCP] || '') : '',

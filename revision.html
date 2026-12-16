@@ -525,6 +525,12 @@
         dem.push([t.ID, t.FECHA_TURNO, t.TURNO, t.AREA, t.EQUIPO, t.TIPO_TRABAJO, j, fechaH(t.FECHA_TURNO, t.TURNO, hh[0]), hh[0],
           fechaH(t.FECHA_TURNO, t.TURNO, hh[1]), hh[1], minH(hh[0], hh[1], t.TURNO), obs[j] || '']);
       });
+      // sin horas (la app ahora pide solo minutos): una fila por demora con sus minutos
+      if (!String(t.JUST_HORAS || '').trim()) String(t.JUST_MINUTOS || '').split(' | ').filter(Boolean).forEach(function(s){
+        var k = s.lastIndexOf('='); if (k < 0) return;
+        var j = s.slice(0, k);
+        dem.push([t.ID, t.FECHA_TURNO, t.TURNO, t.AREA, t.EQUIPO, t.TIPO_TRABAJO, j, '', '', '', '', Number(s.slice(k + 1)) || 0, obs[j] || '']);
+      });
     });
     var wsd = XLSX.utils.aoa_to_sheet(dem);
     wsd['!cols'] = dem[0].map(function(h){ return { wch: h === 'Observación' ? 50 : h === 'Demora' || h === 'Tipo de trabajo' ? 28 : 14 }; });
