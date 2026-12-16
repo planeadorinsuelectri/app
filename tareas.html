@@ -86,6 +86,9 @@
   .torX{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:-2px 0 8px}
   .torAg .tr button{border:none;background:none;color:var(--mut);font-size:20px}
   .info.warn{color:var(--warn)}
+  .info.err,.errIn{color:var(--err);font-weight:600}
+  .errIn{font-size:13px;margin:4px 0 8px}
+  input.maloC,select.maloC{border-color:var(--err);outline:2px solid var(--err)}
   .ex{font-size:13px;margin:-4px 0 10px}
   .ex .tb{padding:8px 10px;border:1px solid var(--ln);border-radius:8px;margin-bottom:6px}
   .ex .tb.pend{border-color:var(--warn)}
@@ -778,6 +781,28 @@ var CTO = (function(){
   function norm(n){ return String(n == null ? '' : n).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(^|[A-Z])0+(?=\d)/g, '$1'); }
   function pad(n){ return (n < 10 ? '0' : '') + n; }
   function mostrar(tipo, html){ $('resultado').innerHTML = '<div class="msg ' + tipo + '">' + html + '</div>'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  /* error junto al campo (ej. número de caja): el técnico lo ve donde lo escribe */
+  var errCampo = null;
+  function quitarErrIn(){
+    document.querySelectorAll('.errIn').forEach(function(x){ x.remove(); });
+    document.querySelectorAll('.maloC').forEach(function(x){ x.classList.remove('maloC'); });
+  }
+  function marcarErr(el, msg){
+    quitarErrIn();
+    el.classList.add('maloC');
+    var p = document.createElement('p'); p.className = 'errIn'; p.textContent = msg;
+    var ref = el.closest('.comp, .torX, .tr') || el, sig = ref.nextElementSibling;
+    if (sig && sig.classList.contains('info') && sig.textContent && msg.indexOf(sig.textContent) >= 0) sig.className = 'info err';   // ya está escrito debajo
+    else ref.after(p);
+    var fuera = function(){ p.remove(); el.classList.remove('maloC'); el.removeEventListener('input', fuera); };
+    el.addEventListener('input', fuera);
+  }
+  function mostrarEn(el, msg){
+    $('resultado').innerHTML = '<div class="msg err">' + esc(msg) + '</div>';
+    marcarErr(el, msg);
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    try { el.focus({ preventScroll: true }); } catch (e) {}
+  }
 
   /* ---------- botones segmentados ---------- */
   function seg(id, key, cb){
@@ -987,6 +1012,10 @@ var CTO = (function(){
   }
   $('taxElem').addEventListener('change', function(){ pintarTaxModo(); });
   $('taxModo').addEventListener('change', pintarAyModo);
+  $('taxNum').addEventListener('change', function(){   // la caja con letra: aviso ahí mismo
+    var v = this.value.trim().toUpperCase(); this.value = v;
+    if (st.taxComp === 'CAJA' && v && !/^SIN ?NUMERO$/.test(v)){ var ef = errFormato('CAJA', v); if (ef) marcarErr(this, ef); }
+  });
   $('taxNum').addEventListener('change', function(){
     if (st.taxComp !== 'CABLE' || SIN_INV) return;   // pruebas: no se consulta el inventario
     var n = norm($('taxNum').value), it = (L.items || []).find(function(i){ return i[1] === 'CABLE' && norm(i[3]) === n; });
@@ -1006,8 +1035,8 @@ var CTO = (function(){
   st.danos = [];
   function errTax(t, conPos){
     if (!t) return 'Diga qué falló: cable, caja, torre u otro.';
-    if (t.comp !== 'OTRO' && !t.num) return 'Escriba el número (si no lo sabe escriba SIN NUMERO).';
-    if (t.comp === 'CAJA' && !/^SIN ?NUMERO$/.test(t.num)){ var efc = errFormato('CAJA', t.num); if (efc) return efc; }   // la caja lleva letra A o B (309B)
+    if (t.comp !== 'OTRO' && !t.num){ errCampo = $('taxNum'); return 'Escriba el número (si no lo sabe escriba SIN NUMERO).'; }
+    if (t.comp === 'CAJA' && !/^SIN ?NUMERO$/.test(t.num)){ var efc = errFormato('CAJA', t.num); if (efc){ errCampo = $('taxNum'); return efc; } }   // la caja lleva letra A o B (309B)
     if (!t.elem) return t.comp === 'OTRO' ? 'Elija qué falló.' : 'Elija el elemento que falló.';
     if (t.comp !== 'OTRO' && !t.modo) return 'Elija el modo de falla.';
     if (conPos && t.comp !== 'OTRO' && !$('bxTaxPos').classList.contains('hidden') && !t.pos) return 'Elija la posición (' + $('lbTaxPos').textContent + ').';
@@ -1062,8 +1091,9 @@ var CTO = (function(){
     return a;
   }
   $('btnOtroDano').addEventListener('click', function(){
+    errCampo = null;
     var t = leerTax(), e = errTax(t, true);
-    if (e){ mostrar('err', esc('Daño ' + (st.danos.length + 1) + ': ' + e)); return; }
+    if (e){ var m = 'Daño ' + (st.danos.length + 1) + ': ' + e; if (errCampo) mostrarEn(errCampo, m); else mostrar('err', esc(m)); return; }
     st.danos.push(t); limpiarTaxForm(); pintarDanos();
     $('resultado').innerHTML = '';
     $('danosLista').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1405,7 +1435,7 @@ var CTO = (function(){
     d.dataset.id = ''; d.dataset.tipoEst = ''; d.dataset.volEst = ''; d._orf = []; d._ex.innerHTML = '';
     if (!inp.value){ info.textContent = ''; return; }
     var ef = errFormato(d.dataset.elemento, inp.value);
-    if (ef){ info.className = 'info warn'; info.textContent = ef; return; }
+    if (ef){ info.className = 'info err'; info.textContent = ef; return; }
     var k = norm(inp.value), conTipo = d.dataset.elemento !== 'TORRE';
     if (SIN_INV){ info.className = 'info'; info.textContent = ''; if (conTipo) pedirTipoComp(d, '', true); pedirVoltComp(d, ''); return; }   // pruebas: no se busca en el inventario
     var m = (L && L.items || []).filter(function(x){ return x[1] === d.dataset.elemento && x[2] === k && x[7] !== 'De baja'; });
@@ -1540,11 +1570,17 @@ var CTO = (function(){
         if (err) return;
         var num = d.querySelector('.num').value.trim().toUpperCase(); if (!num) return;
         var n = NOM[d.dataset.elemento].toLowerCase() + ' ' + num, e = d.dataset.tipoEst;
-        if (e === 'pendiente') err = 'Confirme el tipo del ' + n + ': toque "Sí, es correcto" o "No, corregir".';
+        var efm = errFormato(d.dataset.elemento, num);
+        if (efm){ err = NOM[d.dataset.elemento] + ' ' + num + ': ' + efm; errCampo = d.querySelector('.num'); }
+        else if (e === 'pendiente') err = 'Confirme el tipo del ' + n + ': toque "Sí, es correcto" o "No, corregir".';
         else if (e === 'corregir' && !(d._ex.querySelector('.tipoSel') || {}).value) err = 'Elija el tipo correcto del ' + n + '.';
         else if (d.dataset.volEst === 'pendiente') err = 'Confirme el voltaje del ' + n + ': toque "Sí, es correcto" o "No, corregir".';
         else if ((d.dataset.volEst === 'corregir' || (d.dataset.volEst === 'falta' && !SIN_INV)) && !(d._ex.querySelector('.voltSel') || {}).value) err = 'Elija el voltaje del ' + n + ' (600 V, 8 kV o 25 kV).';
-        else if (d._tor) err = errTorre({ numero: num, tipoTorre: d._tor.querySelector('.ttipo').value, cable: d._tor.querySelector('.tcab').value.trim().toUpperCase() }, c === 'agregados');
+        else if (d._tor){
+          var tt = { numero: num, tipoTorre: d._tor.querySelector('.ttipo').value, cable: d._tor.querySelector('.tcab').value.trim().toUpperCase() };
+          err = errTorre(tt, c === 'agregados');
+          if (err) errCampo = d._tor.querySelector(c === 'agregados' && !tt.tipoTorre ? '.ttipo' : '.tcab');
+        }
       });
     });
     return err;
@@ -1706,6 +1742,7 @@ var CTO = (function(){
   }
   var SIN_INV = true;   // true = Tareas no se valida ni cambia el inventario (modo pruebas)
   function validar(p){
+    errCampo = null; quitarErrIn();
     var e = errTurno(leerTurno()); if (e) return e;
     if (!p.actAsignada) return 'Escriba la actividad asignada por el supervisor.';
     if (!p.clase) return 'Diga si hubo DOWN.';
@@ -1747,7 +1784,12 @@ var CTO = (function(){
     if (!p.cableCola) return 'Diga si se intervino el cable cola.';
     if (p.cableCola === 'Si' && !p.inspeccionCola) return 'Escriba qué encontró en la inspección del cable cola (o SIN NOVEDAD).';
     var comps = p.agregados.concat(p.retirados);
-    for (var j = 0; j < comps.length; j++){ var ef = errFormato(comps[j].elemento, comps[j].numero); if (ef) return ef; }
+    var dsC = document.querySelectorAll('#agregados .comp, #retirados .comp');
+    for (var j = 0; j < dsC.length; j++){
+      var nj = dsC[j].querySelector('.num').value.trim().toUpperCase(); if (!nj) continue;
+      var ef = errFormato(dsC[j].dataset.elemento, nj);
+      if (ef){ errCampo = dsC[j].querySelector('.num'); return NOM[dsC[j].dataset.elemento] + ' ' + nj + ': ' + ef; }
+    }
     if (p.agregados.length && !p.circuito) return 'Para instalar cables, cajas o torres escriba el circuito.';
     // Pruebas: mientras el inventario no esté listo no se valida contra él (circuito, cajas, CTO, avance, cables sin caja)
     var ceq = SIN_INV ? [] : cambiosEquipoT();
@@ -1776,7 +1818,7 @@ var CTO = (function(){
   };
   $('btnEnviar').onclick = function(){
     var p = armar(), e = validar(p);
-    if (e){ mostrar('err', esc(e)); return; }
+    if (e){ if (errCampo && errCampo.offsetParent) mostrarEn(errCampo, e); else mostrar('err', esc(e)); return; }
     var cola = ls(K_COLA) || []; cola.push({ p: p, error: '' });
     if (!ls(K_COLA, cola)){ mostrar('err', 'El celular no tiene espacio para guardar la tarea con las fotos. Quite algunas fotos o envíe con señal.'); return; }
     limpiarTarea();
