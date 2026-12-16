@@ -187,6 +187,7 @@
     if (!e || !I) return;
     opciones('mant', I.mant[e]); opciones('tipo', I.tipos[e]);
     $('lblNum').textContent = caja ? 'Número de la caja' : 'Número de la torre';
+    $('numero').placeholder = caja ? 'Ej: 309B (con la letra A o B)' : '';
     $('lblLugar').textContent = caja ? 'Lugar (si no hay circuito)' : 'Lugar o rampa';
     if (caja) armarCaja(); else armarTorre();
     verificarNum();
@@ -346,6 +347,7 @@
     if (!p.mant) return 'Elija el tipo de mantenimiento.';
     if (!p.numero) return 'Falta el número.';
     if (/\s/.test(p.numero)) return 'Escriba el número pegado, sin espacios.';
+    if (p.elemento === 'CAJA' && !/^\d+[AB]$/.test(p.numero)) return 'Número de caja: el número y la letra A o B pegada (ej: 309B).';
     if (!p.tipo) return 'Elija el tipo.';
     if (!p.circuito && !p.lugar) return 'Escriba el circuito o el lugar.';
     var i, k;

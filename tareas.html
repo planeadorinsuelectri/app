@@ -964,6 +964,7 @@ var CTO = (function(){
     $('bxTaxNum').classList.toggle('hidden', otro);
     $('bxTaxRol').classList.toggle('hidden', st.taxComp !== 'CABLE');
     $('lbTaxNum').textContent = 'Número ' + ({ CABLE: 'del cable', CAJA: 'de la caja', TORRE: 'de la torre' }[st.taxComp] || '');
+    $('taxNum').placeholder = st.taxComp === 'CAJA' ? 'Ej: 309B (con la letra). Si no lo sabe: SIN NUMERO' : 'Si no lo sabe escriba SIN NUMERO';
     $('taxNum').setAttribute('inputmode', st.taxComp === 'CABLE' ? 'numeric' : 'text');
     $('taxRol').innerHTML = '<option value="">No sé / no aplica</option>' + (L.tax.roles || []).map(function(r){ return '<option>' + esc(r) + '</option>'; }).join('');
     $('lbTaxElem').textContent = otro ? 'Qué falló' : 'Elemento que falló';
@@ -1018,6 +1019,7 @@ var CTO = (function(){
   function errTax(t, conPos){
     if (!t) return 'Diga qué falló: cable, caja, torre u otro.';
     if (t.comp !== 'OTRO' && !t.num) return 'Escriba el número (si no lo sabe escriba SIN NUMERO).';
+    if (t.comp === 'CAJA' && !/^SIN ?NUMERO$/.test(t.num)){ var efc = errFormato('CAJA', t.num); if (efc) return efc; }   // la caja lleva letra A o B (309B)
     if (!t.elem) return t.comp === 'OTRO' ? 'Elija qué falló.' : 'Elija el elemento que falló.';
     if (t.comp !== 'OTRO' && !t.modo) return 'Elija el modo de falla.';
     if (conPos && t.comp !== 'OTRO' && !$('bxTaxPos').classList.contains('hidden') && !t.pos) return 'Elija la posición (' + $('lbTaxPos').textContent + ').';
