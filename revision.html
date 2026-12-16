@@ -142,7 +142,8 @@
         <div data-solo="tax"><label>Detección</label><select data-c="taxDet"></select></div>
         <div data-solo="tax"><label>Actividad</label><select data-c="taxAct"></select></div>
         <datalist id="dlPos"></datalist>
-        <div class="full"><label>Descripción</label><textarea data-c="descripcion"></textarea></div>
+        <div class="full"><label>Actividad asignada por el supervisor</label><textarea data-c="actAsignada"></textarea></div>
+        <div class="full"><label>Descripción de la actividad realizada</label><textarea data-c="descripcion"></textarea></div>
         <div class="full" data-solo="down"><label>Justificaciones</label><div class="chips" id="chJust"></div></div>
         <div class="full" data-solo="down"><label>Línea de tiempo</label><textarea data-c="lineaTiempo"></textarea></div>
         <div data-solo="down"><label>Cambio de plan</label><select data-c="cambioPlan"><option>No</option><option>Si</option></select></div>
@@ -173,7 +174,7 @@
   var HORAS = ['PRODUCCION_H','CLIMA_H','DESPLAZAMIENTO_H','ESPERA_H'];
   var COL = { clase:'CLASE', tipo:'TIPO_TRABAJO', equipo:'EQUIPO', circuito:'CIRCUITO', estado:'ESTADO_TAREA', descripcion:'DESCRIPCION',
     componente:'COMPONENTE_FALLA', modo:'MODO_FALLA', lineaTiempo:'LINEA_TIEMPO', cambioPlan:'CAMBIO_PLAN', descCambio:'DESC_CAMBIO_PLAN',
-    minCambio:'MIN_CAMBIO_PLAN', cableCola:'CABLE_COLA', inspeccionCola:'INSPECCION_COLA',
+    minCambio:'MIN_CAMBIO_PLAN', cableCola:'CABLE_COLA', inspeccionCola:'INSPECCION_COLA', actAsignada:'ACTIVIDAD_ASIGNADA',
     hParada:'HORA_PARADA', hInicio:'HORA_INICIO', hDesen:'HORA_DESENERGIZACION', hEntrega:'HORA_ENTREGA', hFin:'HORA_FIN',
     taxComp:'TAX_COMPONENTE', taxNum:'TAX_NUMERO', taxRol:'TAX_ROL', taxElem:'TAX_ELEMENTO', taxPos:'TAX_POSICION', taxModo:'TAX_MODO',
     taxMec:'TAX_MECANISMO', taxCausa:'TAX_CAUSA', taxDet:'TAX_DETECCION', taxAct:'TAX_ACTIVIDAD' };
@@ -470,7 +471,7 @@
     ['Falla: detección','TAX_DETECCION'],['Falla: actividad','TAX_ACTIVIDAD'],['Falla: impacto','TAX_IMPACTO'],
     ['Falla: cuándo se detectó','MOMENTO_DETECCION'],['Otras fallas','OTRAS_FALLAS'],
     ['Justificaciones','JUSTIFICACIONES'],['Demoras: horas','JUST_HORAS'],['Demoras: minutos','JUST_MINUTOS'],['Demoras: observación','JUST_OBS'],['Línea de tiempo','LINEA_TIEMPO'],['Cambio de plan','CAMBIO_PLAN'],['Descripción cambio de plan','DESC_CAMBIO_PLAN'],
-    ['Minutos cambio de plan','MIN_CAMBIO_PLAN'],['Cable cola','CABLE_COLA'],['Inspección cable cola','INSPECCION_COLA'],['Descripción','DESCRIPCION'],
+    ['Minutos cambio de plan','MIN_CAMBIO_PLAN'],['Cable cola','CABLE_COLA'],['Inspección cable cola','INSPECCION_COLA'],['Actividad asignada','ACTIVIDAD_ASIGNADA'],['Descripción','DESCRIPCION'],
     ['Componentes instalados','COMP_AGREGADOS'],['Componentes retirados','COMP_RETIRADOS'],['Producción (h)','PRODUCCION_H'],['Clima (h)','CLIMA_H'],
     ['Desplazamiento (h)','DESPLAZAMIENTO_H'],['Espera (h)','ESPERA_H'],['Revisión','REVISION'],['Revisado por','REVISADO_POR'],['Fecha revisión','FECHA_REVISION'],
     ['Nota de revisión','NOTA_REVISION'],['Reportado por','REPORTADO_POR'],['Fecha registro','FECHA_REGISTRO']];

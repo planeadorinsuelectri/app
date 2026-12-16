@@ -206,7 +206,9 @@
   <section class="card hidden secs" id="cardTarea">
     <div class="sub">
     <h3><b>1</b> Actividad</h3>
-    <label style="margin-top:0">¿En esta actividad hubo tiempo DOWN?</label>
+    <label for="actAsignada" style="margin-top:0">Actividad asignada por el supervisor</label>
+    <textarea id="actAsignada" rows="2" placeholder="Qué le pidió hacer el supervisor"></textarea>
+    <label>¿En esta actividad hubo tiempo DOWN?</label>
     <div class="seg" id="clase"><button type="button" data-v="DOWN">SÍ, hubo DOWN</button><button type="button" data-v="NO DOWN">NO</button></div>
 
     <label for="tipo">Tipo de trabajo</label>
@@ -299,15 +301,6 @@
     </div>
     </div>
 
-    <div class="sub" id="secDesc">
-    <h3><b>4</b> Descripción y fotos</h3>
-    <label for="descripcion" style="margin-top:0">Descripción de la actividad</label>
-    <textarea id="descripcion" placeholder="Paso a paso de lo que se hizo. Si hizo pruebas de aislamiento, escriba los resultados."></textarea>
-
-    <label>Fotos <span class="mut">(opcional: condición encontrada y reparación)</span></label>
-    <input id="fotoIn" type="file" accept="image/*" multiple>
-    <div class="fotos" id="fotos"></div>
-    </div>
 
     <div id="bxDown" class="sub hidden">
       <h3><b>5</b> Demoras del DOWN</h3>
@@ -375,6 +368,15 @@
     <div class="seg invx" id="ctoSi"><button type="button" data-v="No" class="sel">No</button><button type="button" data-v="Si">Sí</button></div>
     <p class="ayuda invx">Equipo que pasa a otro circuito, con los cables y cajas desde un punto del circuito actual.</p>
     <div id="bxCtoT" class="hidden invx"></div>
+  </section>
+
+  <section class="card hidden" id="cardFinal">
+    <h2><b class="n">8</b> Actividad realizada</h2>
+    <label for="descripcion" style="margin-top:0">Descripción de la actividad realizada</label>
+    <textarea id="descripcion" placeholder="Paso a paso de lo que se hizo. Si hizo pruebas de aislamiento, escriba los resultados."></textarea>
+    <label>Fotos <span class="mut">(opcional)</span></label>
+    <input id="fotoIn" type="file" accept="image/*" multiple>
+    <div class="fotos" id="fotos"></div>
   </section>
 
   <section class="card hidden" id="cardHechas">
@@ -923,7 +925,6 @@ var CTO = (function(){
     $('bxFalla').classList.toggle('hidden', !(elec || conFallaEnc()));
     $('bxTax').classList.toggle('hidden', !hayTax); $('bxFallaVieja').classList.toggle('hidden', hayTax);
     $('secFalla').classList.toggle('hidden', $('bxEncFalla').classList.contains('hidden') && $('bxFalla').classList.contains('hidden'));
-    $('secDesc').classList.toggle('hidden', usaDanos());
     numerar();
     var vol = esVoladura();
     $('ayDesen').textContent = vol ? 'En voladura: hora en que producción entrega el equipo.' : '';
@@ -1039,6 +1040,7 @@ var CTO = (function(){
     var n = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#cardTarea > .sub'), function(s){ if (s.classList.contains('hidden')) return; var b = s.querySelector('h3 b'); if (b) b.textContent = ++n; });
     var c = document.querySelector('#cardComp h2 b.n'); if (c) c.textContent = n + 1;
+    var f = document.querySelector('#cardFinal h2 b.n'); if (f) f.textContent = n + 2;
   }
   function pintarDanos(){
     $('danosLista').innerHTML = st.danos.map(function(t, i){
@@ -1635,6 +1637,7 @@ var CTO = (function(){
     $('turnoResumen').classList.toggle('hidden', !ok);
     $('cardTarea').classList.toggle('hidden', !ok);
     $('cardComp').classList.toggle('hidden', !ok);
+    $('cardFinal').classList.toggle('hidden', !ok);
     $('barEnviar').classList.toggle('hidden', !ok);
     if (ok){
       var f = t.fecha.split('-');
@@ -1661,13 +1664,14 @@ var CTO = (function(){
   /* con daños: la descripción es la de cada daño y las fotos son las de todos los daños */
   function sinFotos(t){ if (!t) return null; var o = {}; Object.keys(t).forEach(function(k){ if (k !== 'fotos') o[k] = t[k]; }); return o; }
   function descTarea(){
-    if (!usaDanos()) return $('descripcion').value.trim();
+    var r = $('descripcion').value.trim();
+    if (!usaDanos()) return r;
     var dz = danosTodos();
-    return dz.map(function(t, i){ return (dz.length > 1 ? 'Daño ' + (i + 1) + ' (' + (t.num ? t.num + ' · ' : '') + t.elem + '): ' : '') + (t.desc || ''); }).join(' | ');
+    return [r].concat(dz.map(function(t, i){ return 'Daño ' + (dz.length > 1 ? (i + 1) + ' ' : '') + '(' + (t.num ? t.num + ' · ' : '') + t.elem + '): ' + (t.desc || ''); })).filter(Boolean).join(' | ');
   }
   function fotosTarea(){
     if (!usaDanos()) return st.fotos.slice();
-    var dz = danosTodos(), a = [];
+    var dz = danosTodos(), a = st.fotos.slice();
     dz.forEach(function(t, i){ (t.fotos || []).forEach(function(f){ a.push({ b64: f.b64, nota: dz.length > 1 ? 'Daño ' + (i + 1) + (f.nota ? ': ' + f.nota : '') : f.nota }); }); });
     return a;
   }
@@ -1679,7 +1683,7 @@ var CTO = (function(){
       fecha: t.fecha, turno: t.turno, grupo: t.grupo, cuadrilla: t.cuadrilla, supervisor: t.supervisor,
       tecnicos: t.tecnicos, operadores: t.operadores, enrollacables: t.enrollacables,
       clase: st.clase, tipo: $('tipo').value, equipo: $('equipo').value.trim(), circuito: $('circuito').value.trim(),
-      estado: st.estado, descripcion: descTarea(),
+      estado: st.estado, descripcion: descTarea(), actAsignada: $('actAsignada').value.trim(),
       hParada: esElec() ? $('hParada').value : '', hInicio: $('hInicio').value,
       hDesen: st.clase === 'DOWN' ? $('hDesen').value : '', hEntrega: st.clase === 'DOWN' ? $('hEntrega').value : '', hFin: $('hFin').value,
       componente: esElec() && !(L && L.tax) ? $('componente').value : '', modo: esElec() && !(L && L.tax) ? $('modo').value : '',
@@ -1703,6 +1707,7 @@ var CTO = (function(){
   var SIN_INV = true;   // true = Tareas no se valida ni cambia el inventario (modo pruebas)
   function validar(p){
     var e = errTurno(leerTurno()); if (e) return e;
+    if (!p.actAsignada) return 'Escriba la actividad asignada por el supervisor.';
     if (!p.clase) return 'Diga si hubo DOWN.';
     if (!p.tipo) return 'Elija el tipo de trabajo.';
     if (!p.equipo && !p.circuito) return 'Escriba el equipo o el circuito.';
@@ -1722,7 +1727,7 @@ var CTO = (function(){
       if (elec && fin && !p.componente) return 'Elija el componente que falló.';
       if (elec && fin && !p.modo) return 'Elija el modo de falla.';
     }
-    if (!p.descripcion) return usaDanos() ? 'Agregue el daño encontrado con su descripción.' : 'Escriba la descripción de la actividad.';
+    if (!$('descripcion').value.trim()) return 'Escriba la descripción de la actividad realizada (al final, antes de enviar).';
     if (down){
       if (!p.lineaTiempo) return 'Escriba la línea de tiempo del DOWN.';
       var ejh = errJustHoras(); if (ejh) return ejh;
@@ -1840,7 +1845,7 @@ var CTO = (function(){
   function limpiarTarea(){
     st.clase = ''; st.estado = ''; st.cambioPlan = ''; st.cableCola = ''; st.encFalla = '';
     ['clase','estado','cambioPlan','cableCola','encFalla'].forEach(function(id){ marcar(id, ''); });
-    ['equipo','circuito','descripcion','hParada','hInicio','hDesen','hEntrega','hFin','lineaTiempo','descCambio','minCambio','inspeccionCola','destinoRetiro']
+    ['actAsignada','equipo','circuito','descripcion','hParada','hInicio','hDesen','hEntrega','hFin','lineaTiempo','descCambio','minCambio','inspeccionCola','destinoRetiro']
       .forEach(function(id){ $(id).value = ''; });
     $('componente').value = ''; $('modo').value = '';
     st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('ayRol').textContent = ''; $('bxTaxDet').classList.add('hidden');
@@ -1906,7 +1911,7 @@ var CTO = (function(){
     var on = !!ses;
     $('cardIngreso').classList.toggle('hidden', on);
     $('cardTurno').classList.toggle('hidden', !on);
-    if (!on){ ['cardTarea','cardComp','barEnviar','cardHechas'].forEach(function(id){ $(id).classList.add('hidden'); }); return; }
+    if (!on){ ['cardTarea','cardComp','cardFinal','barEnviar','cardHechas'].forEach(function(id){ $(id).classList.add('hidden'); }); return; }
     $('lblUsuario').textContent = ses.usuario; $('lblArea').textContent = ses.area; pintarAreaTurno();
     aplicarListas(ls(K_LISTAS + ses.area));
     var t = ls(K_TURNO + '_' + ses.usuario), h = hoyTurno();
