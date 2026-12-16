@@ -1159,7 +1159,7 @@ var CTO = (function(){
     if (el === 'TORRE'){
       // tipo de torre y cable que pasa (obligatorios en torres agregadas)
       var tx = document.createElement('div'); tx.className = 'torX';
-      tx.innerHTML = selTipoTorre(retiro) + '<input class="tcab" inputmode="numeric" autocomplete="off" placeholder="Cable que pasa' + (retiro ? ' (opcional)' : '') + '">';
+      tx.innerHTML = selTipoTorre(retiro) + (retiro ? '' : '<input class="tcab" inputmode="numeric" autocomplete="off" placeholder="Cable que pasa">');   // retiradas: solo el tipo
       ex.after(tx); d._tor = tx;
     }
     pintarDestino();
@@ -1577,7 +1577,7 @@ var CTO = (function(){
         else if (d.dataset.volEst === 'pendiente') err = 'Confirme el voltaje del ' + n + ': toque "Sí, es correcto" o "No, corregir".';
         else if ((d.dataset.volEst === 'corregir' || (d.dataset.volEst === 'falta' && !SIN_INV)) && !(d._ex.querySelector('.voltSel') || {}).value) err = 'Elija el voltaje del ' + n + ' (600 V, 8 kV o 25 kV).';
         else if (d._tor){
-          var tt = { numero: num, tipoTorre: d._tor.querySelector('.ttipo').value, cable: d._tor.querySelector('.tcab').value.trim().toUpperCase() };
+          var tt = { numero: num, tipoTorre: d._tor.querySelector('.ttipo').value, cable: cabTorre(d) };
           err = errTorre(tt, c === 'agregados');
           if (err) errCampo = d._tor.querySelector(c === 'agregados' && !tt.tipoTorre ? '.ttipo' : '.tcab');
         }
@@ -1602,6 +1602,7 @@ var CTO = (function(){
     if (t.cable){ var ef = errFormato('CABLE', t.cable); if (ef) return 'Torre ' + t.numero + ': ' + ef; }
     return '';
   }
+  function cabTorre(d){ var c = d._tor && d._tor.querySelector('.tcab'); return c ? c.value.trim().toUpperCase() : ''; }
   function rolesTramo(){ return (L && L.tax && L.tax.roles && L.tax.roles.length) ? L.tax.roles : ['Alimentador', 'Ruta', 'Avance', 'Jumper', 'Cola', 'Tubo', 'Bajante']; }
   function obsTramos(){
     return Array.prototype.filter.call($('agregados').querySelectorAll('.comp[data-elemento=CABLE]'), function(d){ return d.querySelector('.num').value.trim(); })
@@ -1615,7 +1616,7 @@ var CTO = (function(){
       return { elemento: d.dataset.elemento, numero: d.querySelector('.num').value.trim().toUpperCase(),
         idMaestro: d.dataset.id || '', estado: est ? est.value : '', tipo: tipo,
         voltaje: (d.dataset.volEst === 'corregir' || d.dataset.volEst === 'falta') ? ((d._ex && d._ex.querySelector('.voltSel')) || {}).value || '' : '',
-        tipoTorre: d._tor ? d._tor.querySelector('.ttipo').value : '', cable: d._tor ? d._tor.querySelector('.tcab').value.trim().toUpperCase() : '' };
+        tipoTorre: d._tor ? d._tor.querySelector('.ttipo').value : '', cable: cabTorre(d) };
     }).filter(function(x){ return x.numero; }).map(function(x){
       if (cont === 'agregados') x.obs = x.elemento === 'CABLE' ? (ot[nc++] || '') : x.elemento === 'CAJA' ? (ot[nj++] || '') : '';
       return x;
