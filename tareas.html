@@ -320,7 +320,7 @@
         <div id="justMin"></div>
         <p class="ayuda" id="ayJustMin" style="margin-top:4px"></p>
       </div>
-      <label for="lineaTiempo">Línea de tiempo del DOWN</label>
+      <label for="lineaTiempo">Línea de tiempo del DOWN <span class="mut">(obligatoria)</span></label>
       <textarea id="lineaTiempo" placeholder="Desde que inició el DOWN hasta que terminó, con demoras y cambios de plan"></textarea>
       <div class="hidden"><!-- el cambio de plan ahora es una demora más (primera de la lista) -->
       <label>¿Demora por cambio de plan?</label>
@@ -1724,6 +1724,7 @@ var CTO = (function(){
     }
     if (!p.descripcion) return usaDanos() ? 'Agregue el daño encontrado con su descripción.' : 'Escriba la descripción de la actividad.';
     if (down){
+      if (!p.lineaTiempo) return 'Escriba la línea de tiempo del DOWN.';
       var ejh = errJustHoras(); if (ejh) return ejh;
       var sj = 0;
       for (var q = 0; q < p.justificaciones.length; q++){
