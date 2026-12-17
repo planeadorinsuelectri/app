@@ -54,6 +54,13 @@
   .full{grid-column:1/-1}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips button{padding:6px 10px;font-size:12px;border-radius:10px;text-align:left}
+  .secA{margin:16px 0 4px;font-size:14px;border-bottom:1px solid var(--ln);padding-bottom:4px}
+  .secA b{display:inline-block;min-width:22px;height:22px;border-radius:99px;background:var(--acc);color:#111;text-align:center;font-size:12px;line-height:22px;margin-right:4px}
+  .dz,.cmp{border:1px solid var(--ln);border-radius:10px;padding:10px;margin:8px 0}
+  .dzT{display:flex;justify-content:space-between;align-items:center}
+  .cmp .grid{margin-top:0}
+  .ft{width:140px} .quitaFoto{display:block;width:140px;margin-top:4px;font-size:12px;padding:4px}
+  #formApp .jmr.jsel span{font-weight:700}
   .chips button.sel{background:var(--acc);border-color:var(--acc);color:#111}
   .jmr{display:grid;grid-template-columns:minmax(0,1.2fr) 70px minmax(0,2fr);gap:6px;align-items:center;margin:4px 0;font-size:12px}
   @media(max-width:560px){ .jmr{grid-template-columns:1fr 70px} .jmr input[data-jo]{grid-column:1/-1} }
@@ -155,6 +162,7 @@
         <div><label>Cable cola intervenido</label><select data-c="cableCola"><option>No</option><option>Si</option></select></div>
         <div class="full"><label>Inspección cable cola</label><textarea data-c="inspeccionCola"></textarea></div>
       </div>
+      <div id="formApp" class="hidden"></div>
       <div class="info" id="detInfo"></div>
       <div class="fotos" id="detFotos"></div>
     </section>
@@ -192,7 +200,8 @@
   function opts(sel, arr, v){ sel.innerHTML = '<option value=""></option>' + arr.map(function(x){ return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); if (v && arr.indexOf(v) < 0) sel.insertAdjacentHTML('beforeend', '<option selected>' + esc(v) + '</option>'); }
 
   /* valor actual (con cambios sin guardar) de un campo del formulario o de una columna */
-  function valCampo(t, k){ var c = cambios[t.ID]; if (c && c.campos && k in c.campos) return c.campos[k]; if (k === 'justificaciones') return String(t.JUSTIFICACIONES || '').split(' | ').filter(Boolean); var v = t[COL[k]] || ''; if (k === 'taxComp') return compCod(v); return /^h[A-Z]/.test(k) ? hora(v) : v; }
+  function valCampo(t, k){ var c = cambios[t.ID]; if (c && c.campos && k in c.campos) return c.campos[k];
+    var dA = appD(t); if (dA && ['clase','tipo','equipo','circuito','estado','hParada','hInicio','hDesen','hEntrega','hFin','lineaTiempo','actAsignada'].indexOf(k) >= 0) return dA[k] || ''; if (k === 'justificaciones') return String(t.JUSTIFICACIONES || '').split(' | ').filter(Boolean); var v = t[COL[k]] || ''; if (k === 'taxComp') return compCod(v); return /^h[A-Z]/.test(k) ? hora(v) : v; }
   function valCol(t, k){ var c = cambios[t.ID]; return c && k in c ? c[k] : (t[k] || ''); }
 
   function entrar(){
@@ -341,7 +350,8 @@
     var el = ev.target;
     if (el.dataset.h){
       var idh = el.closest('tr').dataset.id;
-      cambio(idh).campos[el.dataset.h] = el.value;
+      var th = datos.find(function(x){ return x.ID === idh; });
+      if (appD(th)) datosEd(th)[el.dataset.h] = el.value; else cambio(idh).campos[el.dataset.h] = el.value;
       repintarFila(idh); pintarPend();
       if (actual && actual.ID === idh) pintarDetalle();
       return;
@@ -362,6 +372,20 @@
     var t = actual; if (!t) return;
     $('detTitulo').textContent = t.FECHA_TURNO + ' · ' + t.TURNO + ' · ' + t.AREA + ' · G' + t.GRUPO + '/C' + t.CUADRILLA + ' · Código: ' + t.ID;
     $('detSub').textContent = 'Reportó: ' + t.REPORTADO_POR + ' · Técnicos: ' + t.TECNICOS;
+    var dApp = appD(t);
+    $('form').classList.toggle('hidden', !!dApp); $('formApp').classList.toggle('hidden', !dApp); $('detFotos').classList.toggle('hidden', !!dApp);
+    if (dApp){
+      pintarApp(t);
+      var infoA = [];
+      if (t.MIN_DOWN) infoA.push('Minutos DOWN: ' + t.MIN_DOWN + ' · Duración: ' + t.MIN_TOTAL + ' min (se recalculan al guardar)');
+      if (t.REVISADO_POR) infoA.push('Revisado por ' + t.REVISADO_POR + ' · ' + t.FECHA_REVISION);
+      if (t.NOTA_REVISION) infoA.push(t.NOTA_REVISION);
+      if (ses.edita) infoA.push('Todo se puede corregir. Al guardar se revisa igual que en Tareas (horas, letra de la caja, demoras, etc.).');
+      $('detInfo').textContent = infoA.join('\n');
+      $('cardDet').classList.remove('hidden');
+      $('cardDet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
     var f = $('form');
     var clase = valCampo(t, 'clase');
     opts(f.querySelector('[data-c=tipo]'), (ses.tipos || []).filter(function(x){ return x.c === clase; }).map(function(x){ return x.t; }), valCampo(t, 'tipo'));
@@ -469,6 +493,178 @@
     leerJM(); sumaJM(actual); repintarFila(actual.ID); pintarPend();
   });
 
+
+  /* =====================================================================
+   * TAREAS DE LA APP (con copia completa DATOS_APP): se ve y se corrige TODO,
+   * en el mismo orden de Tareas. Las del formulario y las viejas siguen igual.
+   * ===================================================================== */
+  var MOMENTOS = ['Al energizar', 'Inspección antes de energizar', 'Durante la maniobra', 'Reportado por operación'];
+  var JCP = 'CAMBIO DE PLAN', VOLTS = ['600 V', '8 kV', '25 kV'], TTORRE = ['Trípode', 'Mástil', 'Enana'];
+  var NOMEL = { CABLE: 'Cable', CAJA: 'Caja', TORRE: 'Torre' }, JTODAS = [];
+  function copia(o){ return JSON.parse(JSON.stringify(o)); }
+  function appD(t){
+    if (!t || !t.DATOS_APP || esForm(t)) return null;
+    var c = cambios[t.ID]; if (c && c.datos) return c.datos;
+    if (!t._d){ try { t._d = JSON.parse(t.DATOS_APP); } catch (e) { t._d = null; } }
+    return t._d;
+  }
+  function datosEd(t){ var c = cambio(t.ID); if (!c.datos) c.datos = copia(appD(t)); return c.datos; }
+  function danosDe(d){ return [d.tax].concat(d.taxOtros || []).filter(function(x){ return !!x; }); }
+  function ponerDanos(d, a){ d.tax = a[0] || null; d.taxOtros = a.slice(1); }
+  function esElecD(d){ return d.clase === 'DOWN' && /EL[EÉ]CTRICO/i.test(d.tipo || ''); }
+  function usaDanosD(d){ return esElecD(d) || d.encontroFalla === 'Si' || danosDe(d).length > 0; }
+  function lst(a){ return (Array.isArray(a) ? a : String(a || '').split(/\s*[\/,]\s*/)).filter(Boolean); }
+  function sel(path, arr, v, extra){
+    var o = arr.slice(); if (v && o.indexOf(v) < 0) o.push(v);
+    return '<select data-p="' + path + '"' + (extra || '') + '><option value=""></option>' + o.map(function(x){ return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
+  }
+  function inp(path, v, extra){ return '<input data-p="' + path + '" value="' + esc(v == null ? '' : v) + '"' + (extra || '') + '>'; }
+  function txa(path, v){ return '<textarea data-p="' + path + '">' + esc(v || '') + '</textarea>'; }
+  function campo(lbl, ctl, full){ return '<div' + (full ? ' class="full"' : '') + '><label>' + lbl + '</label>' + ctl + '</div>'; }
+  function fotoHtml(f, ed){
+    return '<div class="ft"><a href="https://drive.google.com/file/d/' + esc(f.id) + '/view" target="_blank"><img src="https://drive.google.com/thumbnail?id=' + esc(f.id) + '&sz=w400" alt=""><span>' + esc(f.nota || '') + '</span></a>' +
+      (ed ? '<button type="button" class="quitaFoto" data-foto="' + esc(f.id) + '">Quitar foto</button>' : '') + '</div>';
+  }
+  function fotosDe(d, i){ return (d.fotos || []).filter(function(f){ return i == null ? f.dano == null || f.dano === '' : +f.dano === i; }); }
+
+  function pintarApp(t){
+    var d = appD(t), ed = editable(t), TX = ses.tax || { componentes: {}, modos: [], roles: [], otros: [] };
+    var down = d.clase === 'DOWN', elec = esElecD(d), dz = danosDe(d), n = 0;
+    var h = [];
+    var sec = function(tit){ n++; return '<h4 class="secA"><b>' + n + '</b> ' + tit + '</h4>'; };
+    // turno
+    h.push('<h4 class="secA">Datos del turno</h4><div class="grid">' +
+      campo('PIT o mina', sel('area', ses.areas || [], d.area)) + campo('Fecha del turno', inp('fecha', d.fecha, ' type="date"')) +
+      campo('Turno', sel('turno', ['Día', 'Noche'], d.turno)) + campo('Grupo', inp('grupo', d.grupo)) + campo('Cuadrilla', inp('cuadrilla', d.cuadrilla)) +
+      campo('Supervisor', inp('supervisor', d.supervisor), true) +
+      campo('Técnicos <span class="mut">(uno por línea)</span>', '<textarea data-p="tecnicos" data-lista="1">' + esc(lst(d.tecnicos).join('\n')) + '</textarea>') +
+      campo('Enrollacables <span class="mut">(uno por línea)</span>', '<textarea data-p="enrollacables" data-lista="1">' + esc(lst(d.enrollacables).join('\n')) + '</textarea>') +
+      campo('Operadores <span class="mut">(uno por línea)</span>', '<textarea data-p="operadores" data-lista="1">' + esc(lst(d.operadores).join('\n')) + '</textarea>') + '</div>');
+    // 1 actividad
+    h.push(sec('Actividad') + '<div class="grid">' + campo('Actividad asignada por el supervisor', txa('actAsignada', d.actAsignada), true) +
+      campo('¿Hubo DOWN?', sel('clase', ['DOWN', 'NO DOWN'], d.clase, ' data-re="1"')) +
+      campo('Tipo de trabajo', sel('tipo', (ses.tipos || []).filter(function(x){ return x.c === d.clase; }).map(function(x){ return x.t; }), d.tipo, ' data-re="1"'), true) +
+      campo('Equipo', inp('equipo', d.equipo)) + campo('Circuito', inp('circuito', d.circuito)) + campo('Estado de la tarea', sel('estado', ses.estados || [], d.estado)) + '</div>');
+    // 2 horas
+    h.push(sec('Horas') + '<div class="grid">' + (elec ? campo('Hora en que paró el equipo', inp('hParada', d.hParada, ' type="time"')) : '') +
+      campo('Hora inicio', inp('hInicio', d.hInicio, ' type="time"')) +
+      (down ? campo('Hora desenergización', inp('hDesen', d.hDesen, ' type="time"')) + campo('Hora entrega (energización)', inp('hEntrega', d.hEntrega, ' type="time"')) : '') +
+      campo('Hora fin', inp('hFin', d.hFin, ' type="time"')) + '</div>');
+    // 3 fallas y daños
+    if (!elec) h.push(sec('Falla encontrada') + '<div class="grid">' + campo('¿Encontró alguna falla?', sel('encontroFalla', ['Si', 'No'], usaDanosD(d) ? 'Si' : 'No', ' data-re="1"')) + '</div>');
+    else h.push(sec('Fallas y daños'));
+    if (usaDanosD(d)){
+      dz.forEach(function(x, i){
+        var mc = TX.modos.filter(function(m){ return m.c === x.comp; });
+        var elems = x.comp === 'OTRO' ? (TX.otros || []) : mc.map(function(m){ return m.e; }).filter(function(e, k, a){ return a.indexOf(e) === k; });
+        var modos = mc.filter(function(m){ return m.e === x.elem; }).map(function(m){ return m.m; });
+        var pos = (mc.filter(function(m){ return m.e === x.elem; })[0] || {}).p || '';
+        var p = 'd.' + i + '.';
+        h.push('<div class="dz"><div class="dzT"><b>Daño ' + (i + 1) + '</b>' + (ed ? '<button type="button" data-quitadano="' + i + '">Quitar daño</button>' : '') + '</div><div class="grid">' +
+          campo('Qué falló', '<select data-p="' + p + 'comp" data-re="1"><option value=""></option>' + Object.keys(TX.componentes).map(function(k){ return '<option value="' + k + '"' + (k === x.comp ? ' selected' : '') + '>' + esc(TX.componentes[k]) + '</option>'; }).join('') + '</select>') +
+          campo('Número', inp(p + 'num', x.num, ' autocapitalize="characters"')) +
+          (x.comp === 'CABLE' ? campo('Rol del cable', sel(p + 'rol', TX.roles || [], x.rol)) : '') +
+          campo('Elemento', sel(p + 'elem', elems, x.elem, ' data-re="1"'), true) +
+          (x.comp === 'OTRO' ? '' : campo('Posición', inp(p + 'pos', x.pos, ' list="dlPosA' + i + '"') + '<datalist id="dlPosA' + i + '">' + String(pos).replace(/^#.*/, '').split(' | ').filter(Boolean).map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>')) +
+          (x.comp === 'OTRO' ? '' : campo('Modo de falla', sel(p + 'modo', modos, x.modo), true)) +
+          campo('¿Cuándo se detectó?', sel(p + 'mom', MOMENTOS, x.mom)) +
+          campo('Descripción del daño y de lo que se hizo', txa(p + 'desc', x.desc), true) + '</div>' +
+          '<div class="fotos">' + fotosDe(d, i).map(function(f){ return fotoHtml(f, ed); }).join('') + '</div></div>');
+      });
+      if (ed) h.push('<button type="button" id="btnAddDano">+ Agregar daño</button>');
+    }
+    // 4 demoras: todas en vertical, con minutos y observación a la vista (cuenta la que tenga minutos u observación)
+    if (down){
+      var js = lst(d.justificaciones), todas = [JCP].concat((ses.justificaciones || []).filter(function(j){ return j !== JCP; }));
+      js.forEach(function(j){ if (todas.indexOf(j) < 0) todas.push(j); });
+      JTODAS = todas;
+      var jm = d.justMin || {}, jo = d.justObs || {}, suma = 0;
+      js.forEach(function(j){ suma += +jm[j] || 0; });
+      h.push(sec('Demoras del DOWN') + '<p class="mut" style="font-size:12px;margin:0 0 6px">Escriba los minutos solo en las demoras que hubo.</p>' + todas.map(function(j){
+          return '<div class="jmr' + (js.indexOf(j) >= 0 ? ' jsel' : '') + '"><span>' + esc(j) + '</span>' + inp('justMin.' + j, jm[j], ' inputmode="numeric" placeholder="min"') + inp('justObs.' + j, jo[j], ' placeholder="Observación"') + '</div>'; }).join('') +
+          '<p class="mut" id="sumaJA" style="font-size:12px;margin:4px 0 0">Suman ' + suma + ' min · se compara con el tiempo DOWN al guardar.</p>');
+    }
+    // 5 cable cola
+    h.push(sec('Cable cola') + '<div class="grid">' + campo('¿Se intervino el cable cola?', sel('cableCola', ['Si', 'No'], d.cableCola || 'No', ' data-re="1"')) +
+      (d.cableCola === 'Si' ? campo('Qué encontró en la inspección', txa('inspeccionCola', d.inspeccionCola), true) : '') + '</div>');
+    // 6 cables, cajas y torres
+    var compH = function(g){
+      return (d[g] || []).map(function(e, i){
+        var p = g + '.' + i + '.';
+        return '<div class="cmp"><div class="grid">' + campo('Elemento', sel(p + 'elemento', ['CABLE', 'CAJA', 'TORRE'], e.elemento, ' data-re="1"')) +
+          campo('Número', inp(p + 'numero', e.numero, ' autocapitalize="characters"')) +
+          (e.elemento !== 'TORRE' ? campo(e.elemento === 'CAJA' ? 'Tipo (voltaje)' : 'Tipo / calibre', inp(p + 'tipo', e.tipo)) : '') +
+          (e.elemento === 'CABLE' ? campo('Voltaje', sel(p + 'voltaje', VOLTS, e.voltaje)) : '') +
+          (e.elemento === 'TORRE' ? campo('Tipo de torre' + (g === 'retirados' ? ' <span class="mut">(opcional)</span>' : ''), sel(p + 'tipoTorre', TTORRE, e.tipoTorre)) +
+            (g === 'agregados' ? campo('Cable que pasa', inp(p + 'cable', e.cable, ' inputmode="numeric"')) : '') : '') +
+          (g === 'retirados' ? campo('Estado', sel(p + 'estado', ['Disponible', 'No disponible'], e.estado)) : '') +
+          (g === 'agregados' ? campo('Observación del tramo', inp(p + 'obs', e.obs), true) : '') +
+          '</div>' + (ed ? '<button type="button" data-quitacomp="' + g + '.' + i + '">Quitar</button>' : '') + '</div>';
+      }).join('') + (ed ? '<button type="button" data-addcomp="' + g + '">+ Agregar</button>' : '');
+    };
+    h.push(sec('Cables, cajas y torres') + '<label>Agregados (instalados)</label>' + compH('agregados') +
+      '<label style="margin-top:10px">Retirados</label>' + compH('retirados') +
+      ((d.retirados || []).length ? '<div class="grid">' + campo('¿A dónde se llevó lo retirado?', inp('destinoRetiro', d.destinoRetiro), true) + '</div>' : ''));
+    // 7 actividad realizada
+    h.push(sec('Actividad realizada') + '<div class="grid">' + campo('Descripción de la actividad realizada', txa('descRealizada', d.descRealizada), true) + '</div>' +
+      '<div class="fotos">' + fotosDe(d, null).map(function(f){ return fotoHtml(f, ed); }).join('') + '</div>');
+    // 8 línea de tiempo (de última)
+    if (down) h.push(sec('Línea de tiempo del DOWN') + '<div class="grid">' + campo('Línea de tiempo', txa('lineaTiempo', d.lineaTiempo), true) + '</div>');
+    $('formApp').innerHTML = h.join('');
+    $('formApp').querySelectorAll('input,select,textarea').forEach(function(el){ if (!ed) el.disabled = true; });
+  }
+  function ponerValor(d, path, v){
+    var k = path.split('.');
+    if (k[0] === 'd'){ var a = danosDe(d), x = a[+k[1]]; if (!x) return; x[k[2]] = v;
+      if (k[2] === 'comp'){ x.elem = ''; x.modo = ''; x.pos = ''; if (v !== 'CABLE') x.rol = ''; }
+      if (k[2] === 'elem'){ x.modo = ''; x.pos = ''; }
+      ponerDanos(d, a); return; }
+    if (k[0] === 'agregados' || k[0] === 'retirados'){ var e = d[k[0]][+k[1]]; if (!e) return; e[k[2]] = v;
+      if (k[2] === 'elemento'){ e.tipo = ''; e.voltaje = ''; e.tipoTorre = ''; e.cable = ''; } return; }
+    if (k[0] === 'justMin' || k[0] === 'justObs'){
+      d[k[0]] = d[k[0]] || {}; d[k[0]][k.slice(1).join('.')] = v;
+      var jm = d.justMin || {}, jo = d.justObs || {};
+      d.justificaciones = JTODAS.filter(function(j){ return (+jm[j] > 0) || String(jo[j] || '').trim(); });
+      var su = 0; d.justificaciones.forEach(function(j){ su += +jm[j] || 0; });
+      var e = document.getElementById('sumaJA'); if (e) e.textContent = 'Suman ' + su + ' min · se compara con el tiempo DOWN al guardar.';
+      return; }
+    d[path] = v;
+    if (path === 'clase'){ d.tipo = ''; }
+    if (path === 'encontroFalla'){ if (v === 'Si' && !danosDe(d).length) ponerDanos(d, [{ comp: '', num: '', elem: '', pos: '', modo: '', mom: '', desc: '' }]); if (v !== 'Si'){ ponerDanos(d, []); d.encontroFalla = 'No'; d.fotos = (d.fotos || []).filter(function(f){ return f.dano == null || f.dano === ''; }); } }
+  }
+  function marcar(){ repintarFila(actual.ID); pintarPend(); }
+  $('formApp').addEventListener('input', function(ev){
+    var el = ev.target; if (!el.dataset.p || !actual || !editable(actual) || el.tagName === 'SELECT') return;
+    var d = datosEd(actual), v = el.dataset.lista ? el.value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean) : el.value;
+    ponerValor(d, el.dataset.p, v); marcar();
+  });
+  $('formApp').addEventListener('change', function(ev){
+    var el = ev.target; if (!el.dataset.p || !actual || !editable(actual)) return;
+    if (el.tagName !== 'SELECT' && el.type !== 'date' && el.type !== 'time') return;
+    var d = datosEd(actual); ponerValor(d, el.dataset.p, el.value); marcar();
+    if (el.dataset.re) pintarApp(actual);
+  });
+  $('formApp').addEventListener('click', function(ev){
+    if (!actual || !editable(actual)) return;
+    var b = ev.target.closest('button'); if (!b) return;
+    var d = datosEd(actual);
+    if (b.dataset.foto){
+      if (!confirm('¿Quitar esta foto de la tarea? (el archivo queda en Drive)')) return;
+      d.fotos = (d.fotos || []).filter(function(f){ return f.id !== b.dataset.foto; }); marcar(); pintarApp(actual); return;
+    }
+    if (b.dataset.quitadano != null){
+      var q = +b.dataset.quitadano, a = danosDe(d);
+      if (!confirm('¿Quitar el daño ' + (q + 1) + ' y sus fotos?')) return;
+      a.splice(q, 1); ponerDanos(d, a);
+      d.fotos = (d.fotos || []).filter(function(f){ return +f.dano !== q || f.dano == null || f.dano === ''; }).map(function(f){ if (f.dano != null && f.dano !== '' && +f.dano > q) f.dano = +f.dano - 1; return f; });
+      if (!a.length && !esElecD(d)) d.encontroFalla = 'No';
+      marcar(); pintarApp(actual); return;
+    }
+    if (b.id === 'btnAddDano'){ var a2 = danosDe(d); a2.push({ comp: '', num: '', elem: '', pos: '', modo: '', mom: '', desc: '' }); ponerDanos(d, a2); marcar(); pintarApp(actual); return; }
+    if (b.dataset.quitacomp){ var k = b.dataset.quitacomp.split('.'); d[k[0]].splice(+k[1], 1); marcar(); pintarApp(actual); return; }
+    if (b.dataset.addcomp){ var g = b.dataset.addcomp; d[g] = d[g] || []; d[g].push(g === 'retirados' ? { elemento: 'CABLE', numero: '', tipo: '', voltaje: '', estado: 'Disponible' } : { elemento: 'CABLE', numero: '', tipo: '', voltaje: '', obs: '' }); marcar(); pintarApp(actual); return; }
+  });
+
   /* ---------- guardar ---------- */
   $('btnTodas').onclick = function(){
     var v = visibles().filter(function(t){ return t.REVISION !== 'Revisado' && !esForm(t) && !cambios[t.ID]; });
@@ -487,7 +683,7 @@
     if (!ids.length){ mostrar('err', 'No hay cambios.'); return; }
     var lista = ids.map(function(id){
       var t = datos.find(function(x){ return x.ID === id; }), c = cambios[id];
-      return { id: id, campos: c.campos || {}, prod: valCol(t, 'PRODUCCION_H'), clima: valCol(t, 'CLIMA_H'), desp: valCol(t, 'DESPLAZAMIENTO_H'), espera: valCol(t, 'ESPERA_H') };
+      return { id: id, campos: c.campos || {}, datos: c.datos || null, prod: valCol(t, 'PRODUCCION_H'), clima: valCol(t, 'CLIMA_H'), desp: valCol(t, 'DESPLAZAMIENTO_H'), espera: valCol(t, 'ESPERA_H') };
     });
     $('btnGuardar').disabled = true;
     run().withSuccessHandler(function(r){

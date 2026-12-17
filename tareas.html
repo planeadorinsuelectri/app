@@ -307,17 +307,14 @@
 
     <div id="bxDown" class="sub hidden">
       <h3><b>5</b> Demoras del DOWN</h3>
-      <label style="margin-top:0">Justificación <span class="mut">(puede marcar varias)</span></label>
-      <div class="chips" id="justificaciones"></div>
-      <p class="ayuda" style="margin-top:4px">CAMBIO DE PLAN: solo cuando el supervisor de producción cambió la actividad con la pala ya desenergizada.</p>
-      <div id="bxJustMin" class="hidden">
-        <label>Minutos y observación de cada demora</label>
-        <p class="ayuda" style="margin-top:0">Recuerde que un tiempo de demora es aquel en el que usted tiene que detener su tarea para esperar.</p>
+      <div class="chips hidden" id="justificaciones"></div>
+      <div id="bxJustMin">
+        <label style="margin-top:0">Minutos y observación de cada demora</label>
+        <p class="ayuda" style="margin-top:0">Recuerde que un tiempo de demora es aquel en el que usted tiene que detener su tarea para esperar. Escriba los minutos solo en las demoras que hubo; las demás déjelas vacías.</p>
+        <p class="ayuda" style="margin-top:0">CAMBIO DE PLAN: solo cuando el supervisor de producción cambió la actividad con la pala ya desenergizada.</p>
         <div id="justMin"></div>
         <p class="ayuda" id="ayJustMin" style="margin-top:4px"></p>
       </div>
-      <label for="lineaTiempo">Línea de tiempo del DOWN <span class="mut">(obligatoria)</span></label>
-      <textarea id="lineaTiempo" placeholder="Desde que inició el DOWN hasta que terminó, con demoras y cambios de plan"></textarea>
       <div class="hidden"><!-- el cambio de plan ahora es una demora más (primera de la lista) -->
       <label>¿Demora por cambio de plan?</label>
       <div class="seg" id="cambioPlan"><button type="button" data-v="Si">SÍ</button><button type="button" data-v="No">NO</button></div>
@@ -380,6 +377,10 @@
     <label>Fotos <span class="mut">(opcional)</span></label>
     <input id="fotoIn" type="file" accept="image/*" multiple>
     <div class="fotos" id="fotos"></div>
+    <div id="bxLinea" class="hidden">
+      <label for="lineaTiempo">Línea de tiempo del DOWN <span class="mut">(obligatoria)</span></label>
+      <textarea id="lineaTiempo" placeholder="Desde que inició el DOWN hasta que terminó, con demoras y cambios de plan"></textarea>
+    </div>
   </section>
 
   <section class="card hidden" id="cardHechas">
@@ -856,12 +857,17 @@ var CTO = (function(){
     return [JCP].concat(arr);
   }
   function leerJustHoras(){ return {}; }   // las demoras ya no llevan horas, solo minutos
+  /* todas las demoras en vertical: cuenta la que tenga minutos (o una observación) */
+  function todasJust(){ return Array.prototype.map.call($('justificaciones').children, function(b){ return b.dataset.v; }); }
+  function justSel(){
+    var m = leerJustMin(), o = leerJustObs();
+    return todasJust().filter(function(j){ return (+m[j] > 0) || String(o[j] || '').trim(); });
+  }
   function pintarJustMin(){
-    var sel = chipsSel('justificaciones'), prev = leerJustMin(), prevO = leerJustObs();
-    $('bxJustMin').classList.toggle('hidden', !sel.length);
-    $('justMin').innerHTML = sel.map(function(j){
+    var prev = leerJustMin(), prevO = leerJustObs();
+    $('justMin').innerHTML = todasJust().map(function(j){
       return '<div class="jmb"><div class="jm" style="border-top:0;padding:0"><span><b>' + esc(j) + '</b></span><input data-j="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(prev[j] || '') + '"></div>' +
-        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación de esta demora (obligatoria)" value="' + esc(prevO[j] || '') + '"></div>';
+        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación (si tuvo esta demora)" value="' + esc(prevO[j] || '') + '"></div>';
     }).join('');
     sumaJustMin();
   }
@@ -940,6 +946,7 @@ var CTO = (function(){
     var down = st.clase === 'DOWN';
     $('bxHorasDown').classList.toggle('hidden', !down);
     $('bxDown').classList.toggle('hidden', !down);
+    $('bxLinea').classList.toggle('hidden', !down);   // la línea de tiempo va de última
     pintarTipo();
   }
   function pintarTipo(){
@@ -1709,7 +1716,7 @@ var CTO = (function(){
   function fotosTarea(){
     if (!usaDanos()) return st.fotos.slice();
     var dz = danosTodos(), a = st.fotos.slice();
-    dz.forEach(function(t, i){ (t.fotos || []).forEach(function(f){ a.push({ b64: f.b64, nota: dz.length > 1 ? 'Daño ' + (i + 1) + (f.nota ? ': ' + f.nota : '') : f.nota }); }); });
+    dz.forEach(function(t, i){ (t.fotos || []).forEach(function(f){ a.push({ b64: f.b64, nota: dz.length > 1 ? 'Daño ' + (i + 1) + (f.nota ? ': ' + f.nota : '') : f.nota, dano: i }); }); });
     return a;
   }
   function armar(){
@@ -1720,17 +1727,17 @@ var CTO = (function(){
       fecha: t.fecha, turno: t.turno, grupo: t.grupo, cuadrilla: t.cuadrilla, supervisor: t.supervisor,
       tecnicos: t.tecnicos, operadores: t.operadores, enrollacables: t.enrollacables,
       clase: st.clase, tipo: $('tipo').value, equipo: $('equipo').value.trim(), circuito: $('circuito').value.trim(),
-      estado: st.estado, descripcion: descTarea(), actAsignada: $('actAsignada').value.trim(),
+      estado: st.estado, descripcion: descTarea(), descRealizada: $('descripcion').value.trim(), actAsignada: $('actAsignada').value.trim(),
       hParada: esElec() ? $('hParada').value : '', hInicio: $('hInicio').value,
       hDesen: st.clase === 'DOWN' ? $('hDesen').value : '', hEntrega: st.clase === 'DOWN' ? $('hEntrega').value : '', hFin: $('hFin').value,
       componente: esElec() && !(L && L.tax) ? $('componente').value : '', modo: esElec() && !(L && L.tax) ? $('modo').value : '',
       encontroFalla: esElec() ? '' : (L && L.tax ? st.encFalla : ''), tax: sinFotos(danosTodos()[0]), taxOtros: danosTodos().slice(1).map(sinFotos), fotos: fotosTarea(),
-      justificaciones: st.clase === 'DOWN' ? chipsSel('justificaciones') : [],
+      justificaciones: st.clase === 'DOWN' ? justSel() : [],
       justMin: st.clase === 'DOWN' ? leerJustMin() : {},
       justObs: st.clase === 'DOWN' ? leerJustObs() : {},
       justHoras: null,
       lineaTiempo: st.clase === 'DOWN' ? $('lineaTiempo').value.trim() : '',
-      cambioPlan: st.clase === 'DOWN' ? (chipsSel('justificaciones').indexOf(JCP) >= 0 ? 'Si' : 'No') : '',
+      cambioPlan: st.clase === 'DOWN' ? (justSel().indexOf(JCP) >= 0 ? 'Si' : 'No') : '',
       descCambio: st.clase === 'DOWN' ? (leerJustObs()[JCP] || '') : '', minCambio: st.clase === 'DOWN' ? (leerJustMin()[JCP] || '') : '',
       cableCola: st.cableCola, inspeccionCola: $('inspeccionCola').value.trim(),
       agregados: leerComp('agregados'), retirados: leerComp('retirados'), destinoRetiro: $('destinoRetiro').value.trim(),
@@ -1767,14 +1774,14 @@ var CTO = (function(){
     }
     if (!$('descripcion').value.trim()) return 'Escriba la descripción de la actividad realizada (al final, antes de enviar).';
     if (down){
-      if (!p.lineaTiempo) return 'Escriba la línea de tiempo del DOWN.';
+      if (!p.lineaTiempo){ errCampo = $('lineaTiempo'); return 'Escriba la línea de tiempo del DOWN (al final, antes de enviar).'; }
       var ejh = errJustHoras(); if (ejh) return ejh;
       var sj = 0;
       for (var q = 0; q < p.justificaciones.length; q++){
         var vj = p.justMin[p.justificaciones[q]] || '';
-        if (!/^\d+$/.test(vj)) return 'Escriba los minutos de la demora "' + p.justificaciones[q] + '" (solo números, 0 si no aplica).';
+        if (!/^\d+$/.test(vj) || +vj <= 0){ errCampo = document.querySelector('#justMin input[data-j="' + p.justificaciones[q].replace(/"/g, '\\"') + '"]'); return 'Escriba los minutos de la demora "' + p.justificaciones[q] + '" (solo números).'; }
         sj += +vj;
-        if (!String((p.justObs || {})[p.justificaciones[q]] || '').trim()) return 'Escriba la observación de la demora "' + p.justificaciones[q] + '".';
+        if (!String((p.justObs || {})[p.justificaciones[q]] || '').trim()){ errCampo = document.querySelector('#justMin input[data-o="' + p.justificaciones[q].replace(/"/g, '\\"') + '"]'); return 'Escriba la observación de la demora "' + p.justificaciones[q] + '".'; }
       }
       var dd = dur('hDesen', 'hEntrega');
       if (fin && dd != null && dd >= 0 && sj > dd) return 'Los minutos de las demoras (' + sj + ') suman más que el tiempo DOWN (' + dd + ' min).';
@@ -1894,7 +1901,7 @@ var CTO = (function(){
     st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('ayRol').textContent = ''; $('bxTaxDet').classList.add('hidden');
     st.danos = []; pintarDanos(); st.taxMom = ''; marcar('taxMom', ''); $('taxDesc').value = ''; st.taxFotos = []; pintarTaxFotos();
     st.fotos = []; pintarFotos();
-    chipsMarcar('justificaciones', []); pintarJustMin();
+    chipsMarcar('justificaciones', []); $('justMin').innerHTML = ''; pintarJustMin();
     $('agregados').innerHTML = ''; $('retirados').innerHTML = '';
     $('cajaRefAv').value = ''; eqc = { u: '', est: '', nuevo: '' }; $('eqAvBox').dataset.k = ''; av.modo = 'FINAL';
     Array.prototype.forEach.call($('modoAg').children, function(x){ x.classList.toggle('sel', x.dataset.v === 'FINAL'); }); pintarAvance();

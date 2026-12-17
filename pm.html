@@ -322,7 +322,9 @@
 
   /* ---------- PDF y corrección (supervisor / coordinador) ---------- */
   function botonesParte(p, i){
-    if (!st.revisa || p.REVISION === 'EXCEL') return '';
+    if (p.REVISION === 'EXCEL') return '';
+    var mio = !!ses && String(p.REPORTADO_POR || '').toUpperCase() === String(ses.usuario || '').toUpperCase();   // el técnico que lo reportó
+    if (!st.corrPM && !mio) return '';
     return '<div class="add"><button type="button" class="btn" data-corr-parte="' + i + '">Corregir: ' + esc(I.partes[p.PARTE] || '') + '</button></div>';
   }
   function botonesPM(r){
@@ -408,7 +410,7 @@
     if (ses) cargarUlt();
     if (!gs() || !ses || !navigator.onLine) return;
     gs().withSuccessHandler(function(r){
-      st.revisa = !!(r && r.ok);
+      st.revisa = !!(r && r.ok); st.corrPM = !!(r && r.ok && r.edita);
       $('cardPend').classList.add('hidden'); return;
       $('pend').innerHTML = r.pms.length ? r.pms.map(function(p){
         return '<div class="fila"><span><b>' + esc(p.equipo) + '</b> · ' + esc(fTxt(p.fecha)) + '<br>' + p.partes.map(function(x){ return '<span class="pill">' + esc(I.partes[x.parte]) + ' · ' + esc(x.reporto) + '</span>'; }).join(' ') +
