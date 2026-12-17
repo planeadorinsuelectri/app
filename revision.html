@@ -55,6 +55,8 @@
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips button{padding:6px 10px;font-size:12px;border-radius:10px;text-align:left}
   .chips button.sel{background:var(--acc);border-color:var(--acc);color:#111}
+  .jmr{display:grid;grid-template-columns:minmax(0,1.2fr) 70px minmax(0,2fr);gap:6px;align-items:center;margin:4px 0;font-size:12px}
+  @media(max-width:560px){ .jmr{grid-template-columns:1fr 70px} .jmr input[data-jo]{grid-column:1/-1} }
   .info{white-space:pre-wrap;color:var(--mut);font-size:13px;margin-top:10px}
   .barra{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
   .barra span{margin-right:auto;color:var(--mut)}
@@ -144,7 +146,8 @@
         <datalist id="dlPos"></datalist>
         <div class="full"><label>Actividad asignada por el supervisor</label><textarea data-c="actAsignada"></textarea></div>
         <div class="full"><label>Descripción de la actividad realizada</label><textarea data-c="descripcion"></textarea></div>
-        <div class="full" data-solo="down"><label>Justificaciones</label><div class="chips" id="chJust"></div></div>
+        <div class="full" data-solo="down"><label>Justificaciones</label><div class="chips" id="chJust"></div>
+          <div id="jmLista"></div><p class="mut" id="jmSuma" style="margin:4px 0 0;font-size:12px"></p></div>
         <div class="full" data-solo="down"><label>Línea de tiempo</label><textarea data-c="lineaTiempo"></textarea></div>
         <div data-solo="down"><label>Cambio de plan</label><select data-c="cambioPlan"><option>No</option><option>Si</option></select></div>
         <div data-solo="down"><label>Minutos cambio de plan</label><input data-c="minCambio" inputmode="numeric"></div>
@@ -387,6 +390,7 @@
     var just = valCampo(t, 'justificaciones');
     $('chJust').innerHTML = (ses.justificaciones || []).concat(just.filter(function(j){ return (ses.justificaciones || []).indexOf(j) < 0; }))
       .map(function(j){ return '<button type="button"' + (just.indexOf(j) >= 0 ? ' class="sel"' : '') + (editable(t) ? '' : ' disabled') + '>' + esc(j) + '</button>'; }).join('');
+    pintarJM(t);
     var down = clase === 'DOWN', elec = down && /EL[EÉ]CTRICO/i.test(valCampo(t, 'tipo'));
     var conTax = !!(ses.tax && (valCampo(t, 'taxComp') || !t.COMPONENTE_FALLA || cambios[t.ID] && cambios[t.ID].campos && 'taxComp' in cambios[t.ID].campos));
     var encontrada = !elec && !!(ses.tax && valCampo(t, 'taxComp'));   // falla encontrada en un trabajo planeado
@@ -423,7 +427,46 @@
     var b = ev.target.closest('button'); if (!b || !actual || !editable(actual)) return;
     b.classList.toggle('sel');
     cambio(actual.ID).campos.justificaciones = Array.prototype.filter.call($('chJust').children, function(x){ return x.classList.contains('sel'); }).map(function(x){ return x.textContent; });
+    leerJM(); pintarJM(actual);
     repintarFila(actual.ID); pintarPend();
+  });
+
+  /* minutos y observación de cada demora (lo que puso el técnico en Tareas) */
+  function parJ(s, sep, js){   // se busca cada demora por su nombre completo (hay nombres con "=" o ":")
+    var o = {}, seg = String(s || '').split(' | ');
+    js.forEach(function(j){ seg.forEach(function(x){ if (x.indexOf(j + sep) === 0) o[j] = x.slice((j + sep).length).trim(); }); });
+    return o;
+  }
+  function valJ(t, k){
+    var c = cambios[t.ID]; if (c && c.campos && c.campos[k]) return c.campos[k];
+    var js = String(t.JUSTIFICACIONES || '').split(' | ').filter(Boolean);
+    return k === 'justMin' ? parJ(t.JUST_MINUTOS, '=', js) : parJ(t.JUST_OBS, ': ', js);
+  }
+  function pintarJM(t){
+    var js = valCampo(t, 'justificaciones'), jm = valJ(t, 'justMin'), jo = valJ(t, 'justObs'), ed = editable(t) ? '' : ' disabled';
+    $('jmLista').innerHTML = js.length ? '<label style="margin-top:8px">Minutos y observación de cada demora</label>' + js.map(function(j){
+      return '<div class="jmr"><span>' + esc(j) + '</span><input data-jm="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(jm[j] || '') + '"' + ed + '>' +
+        '<input data-jo="' + esc(j) + '" placeholder="Observación" value="' + esc(jo[j] || '') + '"' + ed + '></div>'; }).join('') : '';
+    sumaJM(t);
+  }
+  function sumaJM(t){
+    var s = 0, n = 0;
+    $('jmLista').querySelectorAll('[data-jm]').forEach(function(i){ if (i.value.trim()){ s += +i.value || 0; n++; } });
+    $('jmSuma').textContent = n ? 'Suman ' + s + ' min' + (t.MIN_DOWN ? ' de ' + t.MIN_DOWN + ' min DOWN' : '') : ($('jmLista').innerHTML ? 'El técnico no registró minutos para estas demoras.' : '');
+  }
+  function leerJM(){
+    if (!actual || !editable(actual)) return;
+    var c = cambio(actual.ID).campos, m = valJ(actual, 'justMin'), o = valJ(actual, 'justObs');
+    m = JSON.parse(JSON.stringify(m)); o = JSON.parse(JSON.stringify(o));
+    $('jmLista').querySelectorAll('[data-jm]').forEach(function(i){ m[i.dataset.jm] = i.value.trim(); });
+    $('jmLista').querySelectorAll('[data-jo]').forEach(function(i){ o[i.dataset.jo] = i.value.trim(); });
+    var hay = function(x){ return Object.keys(x).some(function(k){ return x[k]; }); };
+    if (hay(m) || c.justMin) c.justMin = m;
+    if (hay(o) || c.justObs) c.justObs = o;
+  }
+  $('jmLista').addEventListener('input', function(ev){
+    if (!actual || !editable(actual) || !(ev.target.dataset.jm || ev.target.dataset.jo)) return;
+    leerJM(); sumaJM(actual); repintarFila(actual.ID); pintarPend();
   });
 
   /* ---------- guardar ---------- */
