@@ -200,6 +200,14 @@
         <div class="chips" id="enrollacables2"></div>
         <label>Operador(es) del segundo enrollacable</label>
         <div class="row2"><input id="ope3" list="dlOpe" autocomplete="off" placeholder="Operador 1"><input id="ope4" list="dlOpe" autocomplete="off" placeholder="Operador 2"></div>
+        <label>¿Se utilizó un tercer enrollacable?</label>
+        <div class="seg" id="otroEnr3"><button type="button" data-v="NO">No</button><button type="button" data-v="SI">Sí</button></div>
+        <div id="bloqEnr3" class="hidden">
+          <label>Tercer enrollacable</label>
+          <div class="chips" id="enrollacables3"></div>
+          <label>Operador(es) del tercer enrollacable</label>
+          <div class="row2"><input id="ope5" list="dlOpe" autocomplete="off" placeholder="Operador 1"><input id="ope6" list="dlOpe" autocomplete="off" placeholder="Operador 2"></div>
+        </div>
       </div>
       <div class="add" style="margin-top:12px"><button type="button" id="btnTurnoOk">Listo, guardar datos del turno</button></div>
     </div>
@@ -307,10 +315,11 @@
 
     <div id="bxDown" class="sub hidden">
       <h3><b>5</b> Demoras del DOWN</h3>
-      <div class="chips hidden" id="justificaciones"></div>
+      <label style="margin-top:0">Toque las demoras que tuvo</label>
+      <div class="chips" id="justificaciones"></div>
       <div id="bxJustMin">
-        <label style="margin-top:0">Minutos y observación de cada demora</label>
-        <p class="ayuda" style="margin-top:0">Recuerde que un tiempo de demora es aquel en el que usted tiene que detener su tarea para esperar. Escriba los minutos solo en las demoras que hubo; las demás déjelas vacías.</p>
+        <label>Minutos y observación de cada demora elegida</label>
+        <p class="ayuda" style="margin-top:0">Recuerde que un tiempo de demora es aquel en el que usted tiene que detener su tarea para esperar. A cada demora que eligió escríbale los minutos y la observación.</p>
         <p class="ayuda" style="margin-top:0">CAMBIO DE PLAN: solo cuando el supervisor de producción cambió la actividad con la pala ya desenergizada.</p>
         <div id="justMin"></div>
         <p class="ayuda" id="ayJustMin" style="margin-top:4px"></p>
@@ -828,7 +837,7 @@ var CTO = (function(){
   }
   function chipsSel(id){ return Array.prototype.filter.call($(id).children, function(b){ return b.classList.contains('sel'); }).map(function(b){ return b.dataset.v; }); }
   function chipsMarcar(id, vals){ Array.prototype.forEach.call($(id).children, function(b){ b.classList.toggle('sel', (vals || []).indexOf(b.dataset.v) >= 0); }); }
-  ['enrollacables','enrollacables2','justificaciones'].forEach(function(id){
+  ['enrollacables','enrollacables2','enrollacables3','justificaciones'].forEach(function(id){
     $(id).addEventListener('click', function(ev){
       var b = ev.target.closest('button'); if (!b) return;
       if (id !== 'justificaciones'){ chipsMarcar(id, b.classList.contains('sel') ? [] : [b.dataset.v]); return; }   // un equipo por casilla
@@ -836,7 +845,8 @@ var CTO = (function(){
     });
   });
   seg('otroEnr', 'otroEnr', pintarEnr2);
-  function pintarEnr2(){ $('bloqEnr2').classList.toggle('hidden', st.otroEnr !== 'SI'); }
+  seg('otroEnr3', 'otroEnr3', pintarEnr2);
+  function pintarEnr2(){ $('bloqEnr2').classList.toggle('hidden', st.otroEnr !== 'SI'); $('bloqEnr3').classList.toggle('hidden', st.otroEnr !== 'SI' || st.otroEnr3 !== 'SI'); }
   /* minutos por demora: una casilla por cada justificación marcada */
   function leerJustMin(){
     var o = {};
@@ -857,17 +867,17 @@ var CTO = (function(){
     return [JCP].concat(arr);
   }
   function leerJustHoras(){ return {}; }   // las demoras ya no llevan horas, solo minutos
-  /* todas las demoras en vertical: cuenta la que tenga minutos (o una observación) */
+  /* demoras: el técnico elige las que tuvo y solo a esas les pone minutos y observación */
   function todasJust(){ return Array.prototype.map.call($('justificaciones').children, function(b){ return b.dataset.v; }); }
-  function justSel(){
-    var m = leerJustMin(), o = leerJustObs();
-    return todasJust().filter(function(j){ return (+m[j] > 0) || String(o[j] || '').trim(); });
-  }
+  function justSel(){ return chipsSel('justificaciones'); }
+  var JMEM = {}, JMEMO = {};   // guarda lo escrito si desmarca y vuelve a marcar una demora
   function pintarJustMin(){
-    var prev = leerJustMin(), prevO = leerJustObs();
-    $('justMin').innerHTML = todasJust().map(function(j){
+    var pm = leerJustMin(), po = leerJustObs();
+    Object.keys(pm).forEach(function(k){ JMEM[k] = pm[k]; }); Object.keys(po).forEach(function(k){ JMEMO[k] = po[k]; });
+    var prev = JMEM, prevO = JMEMO;
+    $('justMin').innerHTML = justSel().map(function(j){
       return '<div class="jmb"><div class="jm" style="border-top:0;padding:0"><span><b>' + esc(j) + '</b></span><input data-j="' + esc(j) + '" inputmode="numeric" placeholder="min" value="' + esc(prev[j] || '') + '"></div>' +
-        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación (si tuvo esta demora)" value="' + esc(prevO[j] || '') + '"></div>';
+        '<input class="jmo" data-o="' + esc(j) + '" autocomplete="off" placeholder="Observación de esta demora" value="' + esc(prevO[j] || '') + '"></div>';
     }).join('');
     sumaJustMin();
   }
@@ -1644,14 +1654,16 @@ var CTO = (function(){
   }
   $('grupo').addEventListener('change', pintarCuadrillas);
   function leerTurno(){
-    var otro = st.otroEnr === 'SI';
+    var otro = st.otroEnr === 'SI', otro3 = otro && st.otroEnr3 === 'SI';
     var t = { fecha: $('fecha').value, turno: st.turno, grupo: $('grupo').value, cuadrilla: $('cuadrilla').value,
       supervisor: $('supervisor').value.trim(), tecnicos: [$('tec1').value.trim(), $('tec2').value.trim()].filter(Boolean),
       otroEnr: otro ? 'SI' : 'NO',
       enr1: chipsSel('enrollacables'), ope1: [$('ope1').value.trim(), $('ope2').value.trim()].filter(Boolean),
-      enr2: otro ? chipsSel('enrollacables2') : [], ope2: otro ? [$('ope3').value.trim(), $('ope4').value.trim()].filter(Boolean) : [] };
+      enr2: otro ? chipsSel('enrollacables2') : [], ope2: otro ? [$('ope3').value.trim(), $('ope4').value.trim()].filter(Boolean) : [],
+      otroEnr3: otro3 ? 'SI' : 'NO',
+      enr3: otro3 ? chipsSel('enrollacables3') : [], ope3: otro3 ? [$('ope5').value.trim(), $('ope6').value.trim()].filter(Boolean) : [] };
     var uni = function(a){ return a.filter(function(x, i){ return a.indexOf(x) === i; }); };
-    t.operadores = uni(t.ope1.concat(t.ope2)); t.enrollacables = uni(t.enr1.concat(t.enr2));
+    t.operadores = uni(t.ope1.concat(t.ope2, t.ope3)); t.enrollacables = uni(t.enr1.concat(t.enr2, t.enr3));
     return t;
   }
   function errTurno(t){
@@ -1664,13 +1676,17 @@ var CTO = (function(){
     if (t.ope1.length && !t.enr1.length) return 'Elija el enrollacable que manejó el operador.';
     if (t.otroEnr === 'SI' && !t.enr2.length) return 'Elija el segundo enrollacable o marque No.';
     if (t.otroEnr === 'SI' && t.enr2[0] === t.enr1[0]) return 'El segundo enrollacable es el mismo que el primero.';
+    if (t.otroEnr3 === 'SI' && !t.enr3.length) return 'Elija el tercer enrollacable o marque No.';
+    if (t.otroEnr3 === 'SI' && (t.enr3[0] === t.enr1[0] || t.enr3[0] === t.enr2[0])) return 'El tercer enrollacable ya está elegido arriba.';
     return '';
   }
   function pintarTurno(t){
     $('fecha').value = t.fecha || ''; st.turno = t.turno || ''; marcar('turno', st.turno);
     $('grupo').value = t.grupo || ''; pintarCuadrillas(); $('cuadrilla').value = t.cuadrilla || '';
     $('supervisor').value = t.supervisor || ''; $('tec1').value = (t.tecnicos || [])[0] || ''; $('tec2').value = (t.tecnicos || [])[1] || '';
-    var o1 = t.ope1 || t.operadores || [], o2 = t.ope2 || [], e1 = t.enr1 || (t.enrollacables || []).slice(0, 1), e2 = t.enr2 || [];
+    var o1 = t.ope1 || t.operadores || [], o2 = t.ope2 || [], o3 = t.ope3 || [], e1 = t.enr1 || (t.enrollacables || []).slice(0, 1), e2 = t.enr2 || [], e3 = t.enr3 || [];
+    $('ope5').value = o3[0] || ''; $('ope6').value = o3[1] || ''; chipsMarcar('enrollacables3', e3);
+    st.otroEnr3 = t.otroEnr3 || (e3.length ? 'SI' : 'NO'); marcar('otroEnr3', st.otroEnr3);
     $('ope1').value = o1[0] || ''; $('ope2').value = o1[1] || ''; $('ope3').value = o2[0] || ''; $('ope4').value = o2[1] || '';
     chipsMarcar('enrollacables', e1); chipsMarcar('enrollacables2', e2);
     st.otroEnr = t.otroEnr || (e2.length ? 'SI' : 'NO'); marcar('otroEnr', st.otroEnr); pintarEnr2();
@@ -1688,6 +1704,7 @@ var CTO = (function(){
       $('turnoResumen').innerHTML = '<b>' + f[2] + '/' + f[1] + ' · ' + esc(t.turno) + ' · Grupo ' + esc(t.grupo) + ' · Cuadrilla ' + esc(t.cuadrilla) + '</b><br>' +
         'Sup: ' + esc(t.supervisor) + '<br>Téc: ' + esc(t.tecnicos.join(', ')) + ((t.enr1.length || t.ope1.length) ? '<br>Enrollacable ' + esc(t.enr1[0] || '—') + (t.ope1.length ? ' · Op: ' + esc(t.ope1.join(', ')) : '') : '') +
         (t.enr2.length ? '<br>Enrollacable ' + esc(t.enr2[0]) + (t.ope2.length ? ' · Op: ' + esc(t.ope2.join(', ')) : '') : '') +
+        (t.enr3.length ? '<br>Enrollacable ' + esc(t.enr3[0]) + (t.ope3.length ? ' · Op: ' + esc(t.ope3.join(', ')) : '') : '') +
         ' <button type="button" class="lnk" id="btnTurnoEdit">cambiar</button>';
       $('btnTurnoEdit').onclick = function(){ turnoListo(false); };
       calcTiempo();
@@ -1901,7 +1918,7 @@ var CTO = (function(){
     st.taxComp = ''; marcar('taxComp', ''); $('taxNum').value = ''; $('ayRol').textContent = ''; $('bxTaxDet').classList.add('hidden');
     st.danos = []; pintarDanos(); st.taxMom = ''; marcar('taxMom', ''); $('taxDesc').value = ''; st.taxFotos = []; pintarTaxFotos();
     st.fotos = []; pintarFotos();
-    chipsMarcar('justificaciones', []); $('justMin').innerHTML = ''; pintarJustMin();
+    chipsMarcar('justificaciones', []); $('justMin').innerHTML = ''; JMEM = {}; JMEMO = {}; pintarJustMin();
     $('agregados').innerHTML = ''; $('retirados').innerHTML = '';
     $('cajaRefAv').value = ''; eqc = { u: '', est: '', nuevo: '' }; $('eqAvBox').dataset.k = ''; av.modo = 'FINAL';
     Array.prototype.forEach.call($('modoAg').children, function(x){ x.classList.toggle('sel', x.dataset.v === 'FINAL'); }); pintarAvance();
@@ -1938,6 +1955,7 @@ var CTO = (function(){
     datalist('dlEquipos', x.equipos); datalist('dlCircuitos', x.circuitos); datalist('dlAcopios', x.acopios);
     var enr = chipsSel('enrollacables'); chips('enrollacables', x.enrollacables); chipsMarcar('enrollacables', enr);
     var enr2 = chipsSel('enrollacables2'); chips('enrollacables2', x.enrollacables); chipsMarcar('enrollacables2', enr2);
+    var enr3 = chipsSel('enrollacables3'); chips('enrollacables3', x.enrollacables); chipsMarcar('enrollacables3', enr3);
     var ju = chipsSel('justificaciones'); chips('justificaciones', conCambioPlan(x.justificaciones)); chipsMarcar('justificaciones', ju); pintarJustMin();
     $('estado').innerHTML = (x.estados || []).map(function(v){ return '<button type="button" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('');
     marcar('estado', st.estado);
