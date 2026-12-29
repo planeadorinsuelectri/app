@@ -42,6 +42,8 @@
   td textarea{min-height:44px;padding:4px 6px}
   .w1{width:52px}.w2{width:92px}.w3{width:130px}.w4{width:190px}.w5{width:260px}
   tr.al td{background:var(--warnbg)}
+  tr.nueva td{background:#e6f4ea}
+  .tagNueva{display:inline-block;margin-top:3px;padding:1px 6px;border-radius:99px;background:#1e7e34;color:#fff;font-size:11px}
   tr.rojo td{background:var(--errbg)}
   .alerta{font-size:11px;color:var(--err);font-weight:600;white-space:nowrap}
   .barra{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
@@ -174,11 +176,11 @@
   function pintarAct(){
     $('tbAct').innerHTML = F.actividades.map(function(a, i){
       var al = alertas(a);
-      return '<tr data-i="' + i + '" class="' + (al.indexOf('Más de 12 h') >= 0 ? 'rojo' : al.length ? 'al' : '') + '">' +
+      return '<tr data-i="' + i + '" class="' + (al.indexOf('Más de 12 h') >= 0 ? 'rojo' : al.length ? 'al' : a.nueva ? 'nueva' : '') + '">' +
         '<td>' + inp(a.cuadrilla, 'w1', ' data-a="cuadrilla" inputmode="numeric"') + '</td>' +
         '<td>' + inp(hhmm(a.hIni), 'w2', ' data-a="hIni" type="time"') + '</td>' +
         '<td>' + inp(hhmm(a.hFin), 'w2', ' data-a="hFin" type="time"') + '</td>' +
-        '<td><textarea class="w5" data-a="desc">' + esc(a.desc) + '</textarea>' + (al.length ? '<div class="alerta">' + esc(al.join(' · ')) + '</div>' : '') + '</td>' +
+        '<td><textarea class="w5" data-a="desc">' + esc(a.desc) + '</textarea>' + (a.nueva ? '<div class="tagNueva">Nueva de los reportes</div>' : '') + (al.length ? '<div class="alerta">' + esc(al.join(' · ')) + '</div>' : '') + '</td>' +
         '<td>' + inp(a.equipo, 'w3', ' data-a="equipo"') + '</td>' +
         '<td>' + inp(a.wo, 'w2', ' data-a="wo"') + '</td>' +
         '<td class="num">' + tiempo(a) + '</td>' +
@@ -229,6 +231,7 @@
     var l = [];
     if (r.fuente === 'guardado') l.push('Se cargó la versión guardada de este turno, con sus correcciones. Si guarda de nuevo, se reemplaza. <button type="button" class="mini" id="btnReportes">Volver a armar desde los reportes</button>');
     else if (r.guardado) l.push('Este turno ya está guardado en "' + esc(r.archivo) + '". Este formato se armó de nuevo desde los reportes: si lo guarda, reemplaza la versión guardada y sus correcciones.');
+    if (r.nuevas) l.push('Se agregaron ' + r.nuevas + ' actividad(es) que llegaron a los reportes después de guardar (en verde, al final). Revíselas, quite las que no van y guarde el turno.');
     if (r.masDe26) l.push('El turno tiene más actividades de las que caben en el formato (' + MAX_ACT + ').');
     (r.revisar || []).forEach(function(x){ l.push(esc(x)); });
     var n = r.actividades.filter(function(a){ return alertas(a).length; }).length;
@@ -245,7 +248,7 @@
     run().withSuccessHandler(function(r){
       $('btnGenerar').disabled = false; $('btnGenerar').textContent = 'Generar formato';
       if (!r.ok){ mostrar('err', esc(r.error)); return; }
-      F = r; cambiado = false; pintar();
+      F = r; cambiado = false; pintar(); if (r.nuevas) marcar();
       $('formato').classList.remove('hidden');
       $('barra').classList.remove('hidden');
       $('btnGuardar').classList.toggle('hidden', !r.edita);

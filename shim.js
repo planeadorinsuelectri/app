@@ -5,9 +5,10 @@
   var API = 'https://script.google.com/macros/s/AKfycbz2zi7LsXSYiXYZPP6X4wRYtxkcRYBHJwGQ5VaaOm6X3Xnb5Zb3ur7iqA6uAHp-nICQFA/exec';
   var GUARDAR = { getInicioApp: 1, getInicioTareas: 1, getInicioCajas: 1, getInicio: 1, getInicioRevision: 1, getInicioFormato: 1 };   // se guardan para abrir sin señal
   function leer(k){ try{ var x = localStorage.getItem(k); return x ? JSON.parse(x) : null; }catch(e){ return null; } }
+  var LARGO = { getFormatoDiario: 1, guardarFormatoDiario: 1, exportarFormatoDiario: 1 };
   function llamar(fn, args, ok, fail){
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var t = setTimeout(function(){ if (ctl) ctl.abort(); }, 60000);
+    var t = setTimeout(function(){ if (ctl) ctl.abort(); }, LARGO[fn] ? 180000 : 60000);   // el formato diario puede tardar más
     fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), redirect: 'follow', signal: ctl ? ctl.signal : undefined })
       .then(function(r){ return r.json(); })
       .then(function(o){
